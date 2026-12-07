@@ -38,7 +38,7 @@ using the shared `TEST` key — but set at least `OBA_API_KEY` for real traffic.
 | `NEXT_PUBLIC_POLL_MS` | `5000` | No | Client vehicle poll interval (ms). |
 | `CACHE_TTL_MS` | `5000` | No | Server snapshot freshness (ms). |
 | `ARRIVALS_MINUTES_AFTER` | `60` | No | How far ahead a stop's arrivals are listed, in minutes (5–180). |
-| `KV_REST_API_URL` / `KV_REST_API_TOKEN` | _from Upstash_ | No | Shared cache, analytics, and the Most Popular Top 5 — see step 3. |
+| `KV_REST_API_URL` / `KV_REST_API_TOKEN` | _from Upstash_ | For groups | Durable group storage, shared cache, analytics, and the Most Popular Top 5 — see step 3. |
 | `NEXT_PUBLIC_ACCOUNTS_ENABLED` | `true` | No | Shows sign-in and saved routes/stops — see step 3a. Off when unset. |
 | `SUBSTRATAL_API_URL` | `https://api.substratalapps.com` | No | Default already correct. |
 | `SUBSTRATAL_APP_ID` | `app_dashing-arrivals` | No | Default already correct. |
@@ -56,6 +56,13 @@ Without Redis, each serverless instance keeps its **own** in-memory snapshot cac
    `KV_REST_API_URL` / `KV_REST_API_TOKEN` **or** `UPSTASH_REDIS_REST_URL` /
    `UPSTASH_REDIS_REST_TOKEN`, so no code change is needed.
 3. Redeploy. The cache layer detects Redis on boot and starts using it.
+
+**Stop-group storage requires Redis:** `/api/account/groups` never falls back to
+memory. Use persistent storage with eviction disabled, and do not flush the database
+as a disposable cache: `groups:u:*` contains account data with no expiry.
+Without configuration, group operations return 503. See
+[`docs/plans/stops-and-groups.md` §5.4](docs/plans/stops-and-groups.md#54-group-storage-decision-20-2026-12-07)
+for capacity limits and the storage decision.
 
 ## 3a. (Optional) User accounts with Substratal Apps
 
@@ -77,6 +84,12 @@ shows one person's Top 5 to the next. Signed out, the Saved menu shows the
    `scripts/register-dashingarrivals.sh webhook`. Put the printed `whsec_…`
    secret in `SUBSTRATAL_WEBHOOK_SECRET`, redeploy, and send the test event it
    suggests. (To rotate, set both secrets comma-separated until the old one expires.)
+   Include `access.revoked`, `role.removed`, **`user.deleted`**, and **`access.granted`**. Update any
+   existing subscription to include deletion and grants; the script creates a subscription,
+   it does not update an existing one. Verify signed revocation/deletion deliveries
+   clear the affected account's Redis groups and block in-flight saves. A signed
+   access grant permits new saves again, without restoring deleted groups.
+   Cleanup failures return 500 for retry.
 4. **Sign in as the app's first user**: `admin-dashingarrivals@thrashingcode.com`
    is the site's own admin account. It's an ordinary Substratal user of
    `app_dashing-arrivals`, separate from the superadmin (`adronhall@proton.me`)

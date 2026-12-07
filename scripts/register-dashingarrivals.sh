@@ -65,7 +65,7 @@ trap logout EXIT
 if [[ "${1:-}" == webhook ]]; then
   step "Subscribe $SITE/api/substratal/webhook"
   call POST /webhooks "$(jq -n --arg app "$APP_ID" --arg url "$SITE/api/substratal/webhook" '{
-    scope: $app, url: $url, events: ["access.revoked", "role.removed"],
+    scope: $app, url: $url, events: ["access.granted", "access.revoked", "role.removed", "user.deleted"],
     description: "Dashing Arrivals production listener"
   }')"
   [[ "$STATUS" == 201 ]] || fail "create webhook: HTTP $STATUS: $BODY"
