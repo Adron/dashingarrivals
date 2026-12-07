@@ -47,7 +47,7 @@ async function fakeFetch(input: RequestInfo | URL, init?: RequestInit): Promise<
     case "/api/auth/login":
       server.current = body.email.split("@")[0];
       if (!server.settings.has(server.current!)) {
-        server.settings.set(server.current!, { theme: "system", favoriteRoutes: [], favoriteStops: [] });
+        server.settings.set(server.current!, { theme: "system", favoriteRoutes: [], favoriteStops: [], stopGroups: [] });
       }
       return json(session());
     case "/api/auth/logout":
@@ -96,6 +96,52 @@ afterEach(async () => {
 });
 
 describe("account favorites are per user", () => {
+  const group = {
+    id: "g1", name: "Morning commute",
+    stops: [{ id: "1_1040", code: "1040", name: "Main", lat: 47.6, lon: -122.3 }],
+  };
+
+  it("saves groups only to a synced account and keeps them isolated", async () => {
+    await signOut();
+    expect(await state().saveGroup(group)).toBe(false);
+    await signIn("alice");
+    expect(await state().saveGroup(group)).toBe(true);
+    expect(server.settings.get("alice")!.stopGroups).toEqual([group]);
+    await signOut();
+    expect(state().stopGroups).toEqual([]);
+    await signIn("bob");
+    expect(state().stopGroups).toEqual([]);
+    await signOut();
+    await signIn("alice");
+    expect(state().stopGroups).toEqual([group]);
+    state().removeGroup(group.id);
+    await settle();
+    expect(server.settings.get("alice")!.stopGroups).toEqual([]);
+  });
+
+  it("reports a failed group save without claiming success or retaining it", async () => {
+    await signIn("alice");
+    server.failNextPatch = 502;
+    expect(await state().saveGroup(group)).toBe(false);
+    expect(state().stopGroups).toEqual([]);
+    expect(state().saveError).toBe("Try again.");
+    server.noSettings.add("bob");
+    await signOut();
+    await signIn("bob");
+    expect(await state().saveGroup(group)).toBe(false);
+  });
+
+  it("does not resurrect groups when deletions overlap in the save queue", async () => {
+    await signIn("alice");
+    for (const id of ["a", "b", "c"]) await state().saveGroup({ ...group, id });
+    state().removeGroup("a");
+    state().removeGroup("b");
+    state().removeGroup("c");
+    await settle();
+    expect(state().stopGroups).toEqual([]);
+    expect(server.settings.get("alice")!.stopGroups).toEqual([]);
+  });
+
   it("starts each account with only its own Top 5", async () => {
     await signIn("alice");
     state().toggleRoute(route(1));

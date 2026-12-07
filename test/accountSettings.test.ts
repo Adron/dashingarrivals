@@ -5,6 +5,7 @@ import {
   sanitizePatch,
   sanitizeRoutes,
   sanitizeStops,
+  sanitizeGroups,
   toSubstratalOverrides,
   type FavoriteRoute,
 } from "@/lib/accountSettings";
@@ -14,6 +15,37 @@ const route = (n: number, agency = "KCM"): FavoriteRoute => ({
   routeId: String(100000 + n),
   shortName: String(n),
   color: "#123456",
+});
+
+describe("stop groups", () => {
+  const stops = Array.from({ length: 6 }, (_, n) => ({
+    id: `1_${n}`, code: String(n), name: `Stop ${n}`, lat: 47, lon: -122, routeIds: ["private-extra"],
+  }));
+
+  it("cleans compact stops, deduplicates groups, and caps each board at five", () => {
+    const [group] = sanitizeGroups([
+      null, {}, { id: "empty", name: "Empty", stops: [] },
+      { id: "g1", name: " A   board ", stops: [stops[0], stops[0], ...stops] },
+      { id: "g1", name: "Duplicate", stops },
+    ]);
+    expect(group.name).toBe("A board");
+    expect(group.stops).toHaveLength(5);
+    expect(group.stops[0]).not.toHaveProperty("routeIds");
+    expect(sanitizeGroups([{ id: "g", name: " ", stops }])).toEqual([]);
+    expect(sanitizeGroups([{ id: "g", name: "x".repeat(50), stops }])[0].name).toHaveLength(40);
+  });
+
+  it("round-trips groups through account settings without an overall group cap", () => {
+    const groups = Array.from({ length: 25 }, (_, n) => ({
+      id: `g${n}`, name: `Board ${n}`, stops: [stops[0]],
+    }));
+    const patch = sanitizePatch({ stopGroups: groups });
+    expect(patch.stopGroups).toHaveLength(25);
+    const overrides = toSubstratalOverrides(patch);
+    expect(overrides).toHaveProperty("stop_groups");
+    expect(fromSubstratal({ resolved: overrides }).stopGroups).toEqual(patch.stopGroups);
+    expect(toSubstratalOverrides({ stopGroups: [] })).toEqual({ stop_groups: [] });
+  });
 });
 
 describe("sanitizeRoutes", () => {
@@ -100,6 +132,6 @@ describe("Substratal wire format", () => {
   });
 
   it("tolerates an empty or partial response", () => {
-    expect(fromSubstratal({})).toEqual({ theme: null, favoriteRoutes: [], favoriteStops: [] });
+    expect(fromSubstratal({})).toEqual({ theme: null, favoriteRoutes: [], favoriteStops: [], stopGroups: [] });
   });
 });

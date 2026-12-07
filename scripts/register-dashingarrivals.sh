@@ -114,6 +114,32 @@ APP=$(jq -n --arg owner "$ME" --arg site "$SITE" '{
           }
         }
       },
+      stop_groups: {
+        type: "array",
+        "x-pii": true,
+        default: [],
+        items: {
+          type: "object",
+          properties: {
+            id:   {type: "string", maxLength: 80},
+            name: {type: "string", maxLength: 40},
+            stops: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  id:        {type: "string", maxLength: 80},
+                  code:      {type: "string", maxLength: 80},
+                  name:      {type: "string", maxLength: 80},
+                  lat:       {type: "number", minimum: -90,  maximum: 90},
+                  lon:       {type: "number", minimum: -180, maximum: 180},
+                  direction: {type: "string", maxLength: 80}
+                }
+              }
+            }
+          }
+        }
+      },
       favorite_stops: {
         type: "array",
         "x-pii": true,

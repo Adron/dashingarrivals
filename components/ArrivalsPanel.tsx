@@ -6,42 +6,68 @@
 
 import { useSyncExternalStore } from "react";
 import ArrivalList from "@/components/ArrivalList";
+import BoardPanel from "@/components/BoardPanel";
 import FavoriteStar from "@/components/FavoriteStar";
 import { useAccount, useIsFavoriteStop } from "@/lib/account";
-import { useSelectedStop } from "@/lib/store";
+import { useBoard, useSelectedStop } from "@/lib/store";
+import { MAX_BOARD_STOPS } from "@/lib/board";
 import { useStopArrivals } from "@/components/useStopArrivals";
 import type { Alert } from "@/lib/types";
 
 // Ticking clock so countdowns update between the 20s arrival polls.
+let clockNow = Date.now();
 function subscribeClock(callback: () => void) {
-  const iv = setInterval(callback, 10_000);
+  const iv = setInterval(() => {
+    clockNow = Date.now();
+    callback();
+  }, 10_000);
   return () => clearInterval(iv);
 }
 function getNow() {
-  return Date.now();
+  return clockNow;
+}
+function getServerNow() {
+  return 0;
 }
 
 export default function ArrivalsPanel({ alerts }: { alerts: Alert[] }) {
   const { selectedStop, setSelectedStop } = useSelectedStop();
-  const { data, loading, error } = useStopArrivals(selectedStop?.id ?? null);
-  const now = useSyncExternalStore(subscribeClock, getNow, getNow);
+  const { ids, tab, setTab, addStop } = useBoard();
+  const { data, loading, error } = useStopArrivals(tab === "stop" ? selectedStop?.id ?? null : null);
+  const now = useSyncExternalStore(subscribeClock, getNow, getServerNow);
   const saved = useIsFavoriteStop(selectedStop?.id ?? null);
 
-  if (!selectedStop) return null;
+  if (!selectedStop && tab !== "board") return (
+    <button
+      onClick={() => setTab("board")}
+      className="absolute bottom-4 right-4 z-20 rounded-lg bg-white px-4 py-2 text-sm shadow-lg dark:bg-zinc-900 dark:text-zinc-100"
+    >
+      Board ({ids.length})
+    </button>
+  );
 
   const arrivals = data?.arrivals ?? [];
 
   // Alerts affecting this stop directly, or any route arriving here.
   const routeIds = new Set(arrivals.map((a) => a.routeId).filter(Boolean) as string[]);
   const stopAlerts = alerts.filter(
-    (a) => a.stopIds.includes(selectedStop.id) || a.routeIds.some((r) => routeIds.has(r)),
+    (a) => (selectedStop && a.stopIds.includes(selectedStop.id)) || a.routeIds.some((r) => routeIds.has(r)),
   );
 
   return (
     <aside
       className="absolute inset-x-0 bottom-0 z-20 max-h-[55%] overflow-y-auto rounded-t-2xl bg-white/95 shadow-2xl backdrop-blur sm:inset-y-0 sm:right-0 sm:left-auto sm:w-80 sm:max-h-none sm:rounded-none sm:rounded-l-2xl dark:bg-zinc-900/95 dark:text-zinc-100"
-      aria-label="Stop arrivals"
+      aria-label={tab === "board" ? "Board arrivals" : "Stop arrivals"}
     >
+      <nav className="flex gap-4 border-b border-zinc-200 px-4 py-2 text-sm dark:border-zinc-700" aria-label="Arrivals views">
+        <button disabled={!selectedStop} onClick={() => setTab("stop")} aria-pressed={tab === "stop"}>Stop</button>
+        <button onClick={() => setTab("board")} aria-pressed={tab === "board"}>Board ({ids.length})</button>
+        <button className="ml-auto" aria-label="Close arrivals" onClick={() => {
+          setSelectedStop(null);
+          setTab("stop");
+        }}>×</button>
+      </nav>
+      {tab === "board" ? <BoardPanel now={now} /> : selectedStop && <>
       <header className="sticky top-0 flex items-start justify-between gap-2 border-b border-zinc-200 bg-white/95 px-4 py-3 backdrop-blur dark:border-zinc-700 dark:bg-zinc-900/95">
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-base font-semibold">
@@ -76,6 +102,13 @@ export default function ArrivalsPanel({ alerts }: { alerts: Alert[] }) {
       </header>
 
       <div className="px-2 py-2">
+        <button
+          onClick={() => addStop(selectedStop)}
+          disabled={ids.includes(selectedStop.id) || ids.length >= MAX_BOARD_STOPS}
+          className="mb-2 rounded-md border border-zinc-300 px-2 py-1 text-xs disabled:opacity-50 dark:border-zinc-700"
+        >
+          {ids.includes(selectedStop.id) ? "On board" : ids.length >= MAX_BOARD_STOPS ? "Board full (5 stops)" : "Add to board"}
+        </button>
         {stopAlerts.length > 0 && (
           <div className="mb-2 rounded-lg border border-amber-300 bg-amber-50 p-2 dark:border-amber-800 dark:bg-amber-950/40">
             <p className="mb-1 text-xs font-semibold text-amber-800 dark:text-amber-300">
@@ -108,6 +141,7 @@ export default function ArrivalsPanel({ alerts }: { alerts: Alert[] }) {
         )}
         <ArrivalList arrivals={arrivals} now={now} />
       </div>
+      </>}
     </aside>
   );
 }

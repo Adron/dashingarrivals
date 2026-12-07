@@ -18,11 +18,13 @@ import {
   routeKey,
   sanitizeRoutes,
   sanitizeStops,
+  sanitizeGroups,
   MAX_FAVORITE_ROUTES,
   type AccountSettings,
   type AccountSettingsPatch,
   type FavoriteRoute,
   type FavoriteStop,
+  type StopGroup,
 } from "@/lib/accountSettings";
 import { useTheme } from "@/lib/theme";
 // Type-only: erased at build, so no server code reaches the client bundle.
@@ -51,8 +53,8 @@ function clearLegacyLocal(): void {
   }
 }
 
-type Favorites = Pick<AccountSettings, "favoriteRoutes" | "favoriteStops">;
-const NO_FAVORITES: Favorites = { favoriteRoutes: [], favoriteStops: [] };
+type Favorites = Pick<AccountSettings, "favoriteRoutes" | "favoriteStops" | "stopGroups">;
+const NO_FAVORITES: Favorites = { favoriteRoutes: [], favoriteStops: [], stopGroups: [] };
 
 // One request at a time (see the header comment).
 let queue: Promise<unknown> = Promise.resolve();
@@ -101,6 +103,7 @@ interface AccountState {
   /** The signed-in account's favorites; always empty unless `synced`. */
   favoriteRoutes: FavoriteRoute[];
   favoriteStops: FavoriteStop[];
+  stopGroups: StopGroup[];
   /** The "Most Popular Top 5" across all accounts, shown when signed out. */
   popularRoutes: PopularRoute[];
 
@@ -113,6 +116,8 @@ interface AccountState {
   forgotPassword: (email: string) => Promise<void>;
   toggleRoute: (route: FavoriteRoute) => void;
   toggleStop: (stop: FavoriteStop) => void;
+  saveGroup: (group: StopGroup) => Promise<boolean>;
+  removeGroup: (id: string) => void;
 }
 
 // Set while the theme is being changed *from* the account, so the theme
@@ -124,26 +129,33 @@ export const useAccount = create<AccountState>((set, get) => {
   /** The account's favorites as last confirmed by the server (for reverting). */
   let saved: Favorites = NO_FAVORITES;
 
-  function save(patch: AccountSettingsPatch): void {
+  function save(patch: AccountSettingsPatch | (() => AccountSettingsPatch)): Promise<boolean> {
     // Whose favorites these are: a reply that lands after someone else has
     // signed in on this page must not overwrite theirs.
     const owner = get().user?.id;
-    void enqueue(() =>
-      request<{ settings: AccountSettings }>("PATCH", "/api/account/settings", patch),
-    ).then(
-      ({ settings }) => {
-        if (get().user?.id !== owner) return;
-        saved = { favoriteRoutes: settings.favoriteRoutes, favoriteStops: settings.favoriteStops };
+    return enqueue(async () => {
+      if (!owner || get().user?.id !== owner || !get().synced) return null;
+      return request<{ settings: AccountSettings }>(
+        "PATCH", "/api/account/settings", typeof patch === "function" ? patch() : patch,
+      );
+    }).then(
+      (reply) => {
+        if (!reply) return false;
+        const { settings } = reply;
+        if (get().user?.id !== owner) return false;
+        saved = { favoriteRoutes: settings.favoriteRoutes, favoriteStops: settings.favoriteStops, stopGroups: settings.stopGroups };
         set({ ...saved, saveError: null });
+        return true;
       },
       (err: unknown) => {
-        if (get().user?.id !== owner) return;
+        if (get().user?.id !== owner) return false;
         if (err instanceof AccountError && err.code === "signed_out") {
           applySession({ user: null, settings: null });
           set({ saveError: "Your session ended. Sign in again to keep saving." });
-          return;
+          return false;
         }
         set({ ...saved, saveError: err instanceof Error ? err.message : String(err) });
+        return false;
       },
     );
   }
@@ -173,7 +185,7 @@ export const useAccount = create<AccountState>((set, get) => {
     }
 
     const settings = payload.settings;
-    saved = { favoriteRoutes: settings.favoriteRoutes, favoriteStops: settings.favoriteStops };
+    saved = { favoriteRoutes: settings.favoriteRoutes, favoriteStops: settings.favoriteStops, stopGroups: settings.stopGroups };
     set({ status: "signedIn", user: payload.user, synced: true, settingsError: null, ...saved });
 
     // Theme: the account's choice for this site wins. With none saved yet, a
@@ -201,6 +213,7 @@ export const useAccount = create<AccountState>((set, get) => {
     saveError: null,
     favoriteRoutes: [],
     favoriteStops: [],
+    stopGroups: [],
     popularRoutes: [],
 
     init: () => {
@@ -289,6 +302,20 @@ export const useAccount = create<AccountState>((set, get) => {
         : sanitizeStops([...current, stop]);
       set({ favoriteStops });
       save({ favoriteStops });
+    },
+
+    saveGroup: async (group) => {
+      if (!get().synced) return false;
+      const [clean] = sanitizeGroups([group]);
+      if (!clean) return false;
+      return save(() => ({
+        stopGroups: [...get().stopGroups.filter((g) => g.id !== clean.id), clean],
+      }));
+    },
+
+    removeGroup: (id) => {
+      if (!get().synced) return;
+      void save(() => ({ stopGroups: get().stopGroups.filter((g) => g.id !== id) }));
     },
   };
 });
