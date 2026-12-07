@@ -71,6 +71,8 @@ shows one person's Top 5 to the next. Signed out, the Saved menu shows the
    free access for every account and the settings schema for the favorites.
    Staff registration matters: it's what allows the site's own sign-in form
    (embedded login); a self-registered app gets `403 embedded_login_not_allowed`.
+   Re-run this step for existing deployments to register the `stop_groups`
+   settings key used by **Save as group**.
 2. **Turn the UI on**: set `NEXT_PUBLIC_ACCOUNTS_ENABLED=true` (it's inlined at
    build time, so redeploy after setting it).
 3. **Subscribe the webhook** once the site is live:

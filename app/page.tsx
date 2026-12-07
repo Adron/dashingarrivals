@@ -1,6 +1,8 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { Suspense } from "react";
+import BoardUrlSync from "@/components/useBoardUrl";
 import AlertsBar from "@/components/AlertsBar";
 import ArrivalsPanel from "@/components/ArrivalsPanel";
 import FilterControls from "@/components/FilterControls";
@@ -20,6 +22,9 @@ export default function Home() {
 
   return (
     <main className="relative h-dvh w-screen overflow-hidden">
+      <Suspense fallback={null}>
+        <BoardUrlSync />
+      </Suspense>
       <MapView snapshot={snapshot} />
       <TopBar snapshot={snapshot} error={error} />
       <AlertsBar alerts={alerts} />

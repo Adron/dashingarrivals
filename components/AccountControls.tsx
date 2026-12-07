@@ -10,7 +10,7 @@ import SignInDialog from "@/components/SignInDialog";
 import { useAccount } from "@/lib/account";
 import { MAX_FAVORITE_ROUTES, type FavoriteRoute, type FavoriteStop } from "@/lib/accountSettings";
 import { clientConfig } from "@/lib/clientConfig";
-import { useMapFocus, useSelectedRoute, useSelectedStop } from "@/lib/store";
+import { useBoard, useMapFocus, useSelectedRoute, useSelectedStop } from "@/lib/store";
 
 const button =
   "inline-flex items-center gap-1 rounded-md border border-zinc-300 px-2 py-1 text-xs font-medium text-zinc-700 shadow-sm transition-colors hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800";
@@ -80,12 +80,13 @@ function Popover({
 function SavedMenu() {
   const routes = useAccount((s) => s.favoriteRoutes);
   const stops = useAccount((s) => s.favoriteStops);
+  const groups = useAccount((s) => s.stopGroups);
   const popular = useAccount((s) => s.popularRoutes);
   const synced = useAccount((s) => s.synced);
   const status = useAccount((s) => s.status);
   const settingsError = useAccount((s) => s.settingsError);
   const saveError = useAccount((s) => s.saveError);
-  const { toggleRoute, toggleStop } = useAccount.getState();
+  const { toggleRoute, toggleStop, removeGroup } = useAccount.getState();
   const signedIn = status === "signedIn";
 
   const openRoute = (r: FavoriteRoute) => useSelectedRoute.getState().setSelectedRoute(r);
@@ -175,6 +176,30 @@ function SavedMenu() {
                   </Row>
                 ))
               )}
+            </Section>
+
+            <Section title="Stop groups">
+              {groups.length === 0 ? (
+                <Empty>Build a board, then Save as group.</Empty>
+              ) : groups.map((group) => (
+                <Row
+                  key={group.id}
+                  onOpen={() => {
+                    const board = useBoard.getState();
+                    board.setIds(group.stops.map((s) => s.id));
+                    group.stops.forEach((stop) => board.hydrateStop({ ...stop, routeIds: [] }));
+                    board.setTab("board");
+                    const first = group.stops[0];
+                    if (first) useMapFocus.getState().focusOn({ ...first, zoom: 15 });
+                    close();
+                  }}
+                  onRemove={() => removeGroup(group.id)}
+                  removeLabel={`Remove group ${group.name}`}
+                >
+                  <span className="truncate">{group.name}</span>
+                  <span className="shrink-0 text-xs text-zinc-500">{group.stops.length} stops</span>
+                </Row>
+              ))}
             </Section>
 
             {saveError && (

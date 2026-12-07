@@ -32,6 +32,15 @@ Built with **Next.js (App Router) + MapLibre GL**, deployed on **Vercel**.
   ~5s and eases each vehicle from its previous position to the new one on a
   `requestAnimationFrame` loop, so markers glide instead of jumping.
 
+## Share a board
+
+Select a stop on the map and choose **Add to board** (up to five stops). The
+**Board** tab shows their arrivals as one timeline. **Copy link** shares a
+`/?board=1_1040,1_578` URL that works signed out and survives reloads. The board
+is kept in the URL only, never browser storage. With accounts enabled, **Save as
+group** signs you in if needed, then lets you name and save that board to your
+account; saved groups are available in **Saved**.
+
 ## Getting started
 
 ```bash

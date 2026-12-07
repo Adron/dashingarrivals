@@ -36,7 +36,7 @@ export default function ArrivalList({ arrivals, now }: { arrivals: Arrival[]; no
   );
 }
 
-function ArrivalRow({ arrival: a, now }: { arrival: Arrival; now: number }) {
+export function ArrivalRow({ arrival: a, now, stopLabel }: { arrival: Arrival; now: number; stopLabel?: string }) {
   const label = formatArrival(a.arrivalTime, now);
   const due = label === "Due";
   const detail = a.predicted
@@ -50,6 +50,7 @@ function ArrivalRow({ arrival: a, now }: { arrival: Arrival; now: number }) {
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm">{a.headsign}</span>
+        {stopLabel && <span className="block text-[11px] text-zinc-500 dark:text-zinc-400">{stopLabel}</span>}
         <span className="block text-[11px] text-zinc-500 dark:text-zinc-400">{detail}</span>
       </span>
       <span

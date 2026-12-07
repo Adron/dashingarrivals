@@ -2,6 +2,7 @@
 
 import { create } from "zustand";
 import { ENABLED_AGENCIES } from "@/lib/agencies";
+import { parseBoardParam } from "@/lib/board";
 import type { Stop, VehicleType } from "@/lib/types";
 
 // Agencies that can appear on the map (enabled feeds + mock ferries).
@@ -35,7 +36,49 @@ interface SelectedStopState {
 
 export const useSelectedStop = create<SelectedStopState>((set) => ({
   selectedStop: null,
-  setSelectedStop: (stop) => set({ selectedStop: stop }),
+  setSelectedStop: (stop) => {
+    set({ selectedStop: stop });
+    if (stop) useBoard.getState().setTab("stop");
+  },
+}));
+
+interface BoardState {
+  ids: string[];
+  stops: Record<string, Stop>;
+  tab: "stop" | "board";
+  setTab: (tab: "stop" | "board") => void;
+  setIds: (ids: string[]) => void;
+  addStop: (stop: Stop) => void;
+  hydrateStop: (stop: Stop) => void;
+  removeStop: (id: string) => void;
+}
+
+// The board is transient UI state. Only its ids are kept, in the URL.
+export const useBoard = create<BoardState>((set) => ({
+  ids: [],
+  stops: {},
+  tab: "stop",
+  setTab: (tab) => set({ tab }),
+  setIds: (raw) => set((state) => {
+    const ids = parseBoardParam(raw.join(","));
+    if (ids.join(",") === state.ids.join(",")) return state;
+    return {
+      ids,
+      stops: Object.fromEntries(ids.flatMap((id) => state.stops[id] ? [[id, state.stops[id]]] : [])),
+    };
+  }),
+  addStop: (stop) => set((state) => {
+    const ids = parseBoardParam([...state.ids, stop.id].join(","));
+    if (!ids.includes(stop.id)) return state;
+    return { ids, stops: { ...state.stops, [stop.id]: stop }, tab: "board" };
+  }),
+  hydrateStop: (stop) => set((state) =>
+    state.ids.includes(stop.id) ? { stops: { ...state.stops, [stop.id]: stop } } : state,
+  ),
+  removeStop: (id) => set((state) => ({
+    ids: state.ids.filter((s) => s !== id),
+    stops: Object.fromEntries(Object.entries(state.stops).filter(([key]) => key !== id)),
+  })),
 }));
 
 /** A route selected from a vehicle popup, whose shape overlays the map. */

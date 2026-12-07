@@ -17,7 +17,7 @@ const primary =
 const link =
   "text-xs font-medium text-zinc-600 underline-offset-2 hover:underline dark:text-zinc-300";
 
-export default function SignInDialog({ onClose }: { onClose: () => void }) {
+export default function SignInDialog({ onClose, onSignedIn }: { onClose: () => void; onSignedIn?: () => void }) {
   const { signIn, signUp, verifyMfa, forgotPassword } = useAccount.getState();
   const [mode, setMode] = useState<Mode>("signIn");
   const [email, setEmail] = useState("");
@@ -51,12 +51,15 @@ export default function SignInDialog({ onClose }: { onClose: () => void }) {
         setPassword("");
         if (mfaRequired) return go("mfa");
         onClose();
+        onSignedIn?.();
       } else if (mode === "signUp") {
         await signUp(email, password, displayName);
         onClose();
+        onSignedIn?.();
       } else if (mode === "mfa") {
         await verifyMfa(useRecovery ? { recoveryCode: code } : { code });
         onClose();
+        onSignedIn?.();
       } else if (mode === "forgot") {
         await forgotPassword(email);
         go("forgotSent");

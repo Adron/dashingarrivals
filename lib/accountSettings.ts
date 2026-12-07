@@ -8,6 +8,7 @@
 // write, by the server route.
 
 import type { ThemeMode } from "@/lib/theme";
+import { MAX_BOARD_STOPS, STOP_ID_PATTERN } from "@/lib/board";
 
 export const MAX_FAVORITE_ROUTES = 5;
 export const MAX_FAVORITE_STOPS = 20;
@@ -31,17 +32,24 @@ export interface FavoriteStop {
   direction?: string;
 }
 
+export interface StopGroup {
+  id: string;
+  name: string;
+  stops: FavoriteStop[];
+}
+
 export interface AccountSettings {
   /** The theme saved for Dashing Arrivals, or null if the user never set one here. */
   theme: ThemeMode | null;
   favoriteRoutes: FavoriteRoute[];
   favoriteStops: FavoriteStop[];
+  stopGroups: StopGroup[];
 }
 
 /** A partial write from the client; omitted keys are left untouched. */
 export type AccountSettingsPatch = Partial<AccountSettings>;
 
-export const EMPTY_SETTINGS: AccountSettings = { theme: null, favoriteRoutes: [], favoriteStops: [] };
+export const EMPTY_SETTINGS: AccountSettings = { theme: null, favoriteRoutes: [], favoriteStops: [], stopGroups: [] };
 
 // ---------------------------------------------------------------------------
 // Sanitizers — every value from the network or localStorage passes through one.
@@ -118,6 +126,23 @@ export function sanitizeStops(v: unknown): FavoriteStop[] {
   return out;
 }
 
+export function sanitizeGroups(v: unknown): StopGroup[] {
+  if (!Array.isArray(v)) return [];
+  const out: StopGroup[] = [];
+  const seen = new Set<string>();
+  for (const raw of v) {
+    if (!raw || typeof raw !== "object") continue;
+    const o = raw as Record<string, unknown>;
+    const id = text(o.id);
+    const name = text(o.name)?.slice(0, 40);
+    const stops = sanitizeStops(o.stops).filter((s) => STOP_ID_PATTERN.test(s.id)).slice(0, MAX_BOARD_STOPS);
+    if (!id || !name || !stops.length || seen.has(id)) continue;
+    seen.add(id);
+    out.push({ id, name, stops });
+  }
+  return out;
+}
+
 /** Clean a client PATCH body, keeping only the keys it actually set. */
 export function sanitizePatch(v: unknown): AccountSettingsPatch {
   if (!v || typeof v !== "object") return {};
@@ -126,6 +151,7 @@ export function sanitizePatch(v: unknown): AccountSettingsPatch {
   if ("theme" in o) patch.theme = sanitizeTheme(o.theme);
   if ("favoriteRoutes" in o) patch.favoriteRoutes = sanitizeRoutes(o.favoriteRoutes);
   if ("favoriteStops" in o) patch.favoriteStops = sanitizeStops(o.favoriteStops);
+  if ("stopGroups" in o) patch.stopGroups = sanitizeGroups(o.stopGroups);
   return patch;
 }
 
@@ -160,6 +186,7 @@ export function fromSubstratal(s: SubstratalAppSettings): AccountSettings {
       })),
     ),
     favoriteStops: sanitizeStops(stops),
+    stopGroups: sanitizeGroups(resolved.stop_groups),
   };
 }
 
@@ -187,5 +214,6 @@ export function toSubstratalOverrides(patch: AccountSettingsPatch): Record<strin
       ...(s.direction ? { direction: s.direction } : {}),
     }));
   }
+  if (patch.stopGroups) overrides.stop_groups = sanitizeGroups(patch.stopGroups);
   return overrides;
 }
