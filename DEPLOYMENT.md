@@ -37,6 +37,7 @@ using the shared `TEST` key — but set at least `OBA_API_KEY` for real traffic.
 | `NEXT_PUBLIC_BASEMAP_STYLE_URL` | `https://tiles.openfreemap.org/styles/liberty` | No | MapLibre basemap. |
 | `NEXT_PUBLIC_POLL_MS` | `5000` | No | Client vehicle poll interval (ms). |
 | `CACHE_TTL_MS` | `5000` | No | Server snapshot freshness (ms). |
+| `ARRIVALS_MINUTES_AFTER` | `60` | No | How far ahead a stop's arrivals are listed, in minutes (5–180). |
 | `KV_REST_API_URL` / `KV_REST_API_TOKEN` | _from Upstash_ | No | Shared cache, analytics, and the Most Popular Top 5 — see step 3. |
 | `NEXT_PUBLIC_ACCOUNTS_ENABLED` | `true` | No | Shows sign-in and saved routes/stops — see step 3a. Off when unset. |
 | `SUBSTRATAL_API_URL` | `https://api.substratalapps.com` | No | Default already correct. |

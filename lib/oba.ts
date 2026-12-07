@@ -3,6 +3,7 @@
 
 import { config } from "@/lib/config";
 import { decodePolyline } from "@/lib/polyline";
+import { routeMode } from "@/lib/routesLookup";
 import type { Arrival, Stop, StopArrivals } from "@/lib/types";
 
 function obaUrl(path: string, params: Record<string, string | number> = {}): string {
@@ -22,7 +23,7 @@ interface ObaStop {
   routeIds?: string[];
 }
 
-interface ObaArrival {
+export interface ObaArrival {
   routeId?: string;
   routeShortName?: string;
   routeLongName?: string;
@@ -72,10 +73,35 @@ export async function fetchStopsForLocation(q: {
   }));
 }
 
+/**
+ * One OBA arrival → our Arrival: the real-time prediction when there is one,
+ * else the scheduled time, plus the route's mode and how late or early it runs.
+ */
+export function toArrival(a: ObaArrival): Arrival {
+  const scheduledTime = a.scheduledArrivalTime ?? 0;
+  const predicted = !!a.predicted && !!a.predictedArrivalTime;
+  const arrivalTime = predicted ? (a.predictedArrivalTime as number) : scheduledTime;
+  const { agency, mode } = routeMode(a.routeId ?? "");
+  return {
+    routeId: a.routeId,
+    routeShortName: a.routeShortName || a.routeLongName || "",
+    headsign: a.tripHeadsign || "",
+    predicted,
+    arrivalTime,
+    scheduledTime,
+    status: a.status,
+    mode,
+    ...(agency ? { agency } : {}),
+    ...(predicted && scheduledTime > 0 ? { deviationMs: arrivalTime - scheduledTime } : {}),
+  };
+}
+
 /** Real-time arrivals/departures for a stop, soonest first. */
 export async function fetchArrivals(stopId: string): Promise<StopArrivals> {
   const path = `arrivals-and-departures-for-stop/${encodeURIComponent(stopId)}.json`;
-  const res = await fetch(obaUrl(path), { cache: "no-store" });
+  const res = await fetch(obaUrl(path, { minutesAfter: config.arrivalsMinutesAfter }), {
+    cache: "no-store",
+  });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const json = await res.json();
 
@@ -85,19 +111,7 @@ export async function fetchArrivals(stopId: string): Promise<StopArrivals> {
   const raw: ObaArrival[] = entry?.arrivalsAndDepartures ?? [];
 
   const arrivals: Arrival[] = raw
-    .map((a) => {
-      const scheduledTime = a.scheduledArrivalTime ?? 0;
-      const predicted = !!a.predicted && !!a.predictedArrivalTime;
-      return {
-        routeId: a.routeId,
-        routeShortName: a.routeShortName || a.routeLongName || "",
-        headsign: a.tripHeadsign || "",
-        predicted,
-        arrivalTime: predicted ? (a.predictedArrivalTime as number) : scheduledTime,
-        scheduledTime,
-        status: a.status,
-      };
-    })
+    .map(toArrival)
     .filter((a) => a.arrivalTime > 0)
     .sort((a, b) => a.arrivalTime - b.arrivalTime);
 

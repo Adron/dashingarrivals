@@ -67,6 +67,12 @@ export interface Arrival {
   arrivalTime: number;
   scheduledTime: number;
   status?: string;
+  /** Bus / train / ferry, from the route's GTFS type. */
+  mode: VehicleType;
+  /** Our agency code (e.g. "KCM"), when the route's agency is one we know. */
+  agency?: string;
+  /** Predicted minus scheduled, in ms; only set for real-time arrivals. */
+  deviationMs?: number;
 }
 
 /** A GTFS-realtime service alert, normalized. */
