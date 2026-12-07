@@ -1,11 +1,11 @@
 import { createHmac } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/substratal/webhook/route";
-import { forgetGroups } from "@/lib/groupStore";
+import { forgetGroups, restoreGroupAccess } from "@/lib/groupStore";
 import { forgetUser } from "@/lib/popularRoutes";
 
 vi.mock("@/lib/config", () => ({ config: { substratalWebhookSecrets: ["test-signing-secret"] } }));
-vi.mock("@/lib/groupStore", () => ({ forgetGroups: vi.fn() }));
+vi.mock("@/lib/groupStore", () => ({ forgetGroups: vi.fn(), restoreGroupAccess: vi.fn() }));
 vi.mock("@/lib/popularRoutes", () => ({ forgetUser: vi.fn() }));
 
 function delivery(type: string, userId: unknown = "usr_1", valid = true) {
@@ -23,6 +23,13 @@ beforeEach(() => {
 });
 
 describe("group webhook cleanup", () => {
+  it("restores writes on a signed access grant without restoring deleted groups", async () => {
+    expect((await POST(delivery("access.granted"))).status).toBe(200);
+    expect(restoreGroupAccess).toHaveBeenCalledWith("usr_1");
+    expect(forgetGroups).not.toHaveBeenCalled();
+    expect(forgetUser).not.toHaveBeenCalled();
+  });
+
   it.each(["access.revoked", "user.deleted"])("cleans up on signed %s deliveries and retries safely", async (type) => {
     expect((await POST(delivery(type))).status).toBe(200);
     expect((await POST(delivery(type))).status).toBe(200);

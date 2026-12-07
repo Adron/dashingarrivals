@@ -26,6 +26,24 @@ export class GroupStorageUnavailableError extends Error {
   }
 }
 
+export class GroupAccessRevokedError extends Error {
+  constructor() {
+    super("Your account doesn't have access to Dashing Arrivals yet.");
+    this.name = "GroupAccessRevokedError";
+  }
+}
+
+// The marker cannot collide with a valid group id. Lua serializes cleanup and
+// writes so an in-flight save cannot recreate data after a deletion webhook.
+const REVOKED_FIELD = "!revoked";
+const SAVE_GROUP = `
+if redis.call("HEXISTS", KEYS[1], "${REVOKED_FIELD}") == 1 then return 0 end
+redis.call("HSET", KEYS[1], ARGV[1], ARGV[2])
+return 1`;
+const FORGET_GROUPS = `
+redis.call("DEL", KEYS[1])
+return redis.call("HSET", KEYS[1], "${REVOKED_FIELD}", "1")`;
+
 let redis: Redis | undefined;
 
 function client(): Redis {
@@ -70,8 +88,8 @@ export async function save(userId: string, group: StopGroup): Promise<void> {
   if (!clean) throw new Error("Invalid stop group.");
   const json = JSON.stringify(clean);
   if (Buffer.byteLength(json, "utf8") > MAX_GROUP_WRITE_BYTES) throw new GroupStorageFullError();
-  // One atomic HSET changes only this group, preserving concurrent other saves.
-  await operation(() => client().hset(userKey, { [clean.id]: json }));
+  const saved = await operation(() => client().eval<string[], number>(SAVE_GROUP, [userKey], [clean.id, json]));
+  if (!saved) throw new GroupAccessRevokedError();
 }
 
 export async function remove(userId: string, id: string): Promise<void> {
@@ -83,5 +101,11 @@ export async function remove(userId: string, id: string): Promise<void> {
 /** Idempotent cleanup for signed revocation and account-deletion webhooks. */
 export async function forgetGroups(userId: string): Promise<void> {
   const userKey = key(userId);
-  await operation(() => client().del(userKey));
+  await operation(() => client().eval(FORGET_GROUPS, [userKey], []));
+}
+
+/** Re-enable saving only after a signed access.granted event. */
+export async function restoreGroupAccess(userId: string): Promise<void> {
+  const userKey = key(userId);
+  await operation(() => client().hdel(userKey, REVOKED_FIELD));
 }

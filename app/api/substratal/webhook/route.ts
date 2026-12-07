@@ -10,7 +10,7 @@
 import { NextResponse } from "next/server";
 import { config } from "@/lib/config";
 import { forgetUser } from "@/lib/popularRoutes";
-import { forgetGroups } from "@/lib/groupStore";
+import { forgetGroups, restoreGroupAccess } from "@/lib/groupStore";
 import { verifySubstratalSignature } from "@/lib/webhook";
 
 export const runtime = "nodejs";
@@ -42,11 +42,15 @@ export async function POST(req: Request) {
     delivery: req.headers.get("substratal-delivery-id"),
   });
   if (
-    (event.type === "access.revoked" || event.type === "user.deleted") &&
+    (event.type === "access.revoked" || event.type === "user.deleted" || event.type === "access.granted") &&
     typeof event.data?.user_id === "string" && event.data.user_id
   ) {
     try {
-      await Promise.all([forgetUser(event.data.user_id), forgetGroups(event.data.user_id)]);
+      if (event.type === "access.granted") {
+        await restoreGroupAccess(event.data.user_id);
+      } else {
+        await Promise.all([forgetUser(event.data.user_id), forgetGroups(event.data.user_id)]);
+      }
     } catch (err) {
       // Let Substratal retry the delivery.
       console.error("[substratal-webhook] account cleanup failed", err);

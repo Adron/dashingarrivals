@@ -6,7 +6,7 @@ import { NextResponse } from "next/server";
 import type { AccountSettings, FavoriteRoute } from "@/lib/accountSettings";
 import { syncUserRoutes } from "@/lib/popularRoutes";
 import { getSettings, getUser, SubstratalError, type AccountUser } from "@/lib/substratal";
-import { GroupStorageFullError, GroupStorageUnavailableError } from "@/lib/groupStore";
+import { GroupAccessRevokedError, GroupStorageFullError, GroupStorageUnavailableError } from "@/lib/groupStore";
 
 /** What GET /api/auth/session (and every sign-in route) returns. */
 export interface SessionPayload {
@@ -31,6 +31,9 @@ const MESSAGES: Record<string, string> = {
 };
 
 export function errorMessage(err: unknown): { status: number; code: string; message: string } {
+  if (err instanceof GroupAccessRevokedError) {
+    return { status: 403, code: "entitlement_required", message: err.message };
+  }
   if (err instanceof GroupStorageFullError) {
     return { status: 413, code: "group_storage_full", message: err.message };
   }

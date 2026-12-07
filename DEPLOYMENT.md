@@ -84,10 +84,12 @@ shows one person's Top 5 to the next. Signed out, the Saved menu shows the
    `scripts/register-dashingarrivals.sh webhook`. Put the printed `whsec_…`
    secret in `SUBSTRATAL_WEBHOOK_SECRET`, redeploy, and send the test event it
    suggests. (To rotate, set both secrets comma-separated until the old one expires.)
-   Include `access.revoked`, `role.removed`, and **`user.deleted`**. Update any
-   existing subscription to include deletion; the script creates a subscription,
+   Include `access.revoked`, `role.removed`, **`user.deleted`**, and **`access.granted`**. Update any
+   existing subscription to include deletion and grants; the script creates a subscription,
    it does not update an existing one. Verify signed revocation/deletion deliveries
-   clear the affected account's Redis groups. Cleanup failures return 500 for retry.
+   clear the affected account's Redis groups and block in-flight saves. A signed
+   access grant permits new saves again, without restoring deleted groups.
+   Cleanup failures return 500 for retry.
 4. **Sign in as the app's first user**: `admin-dashingarrivals@thrashingcode.com`
    is the site's own admin account. It's an ordinary Substratal user of
    `app_dashing-arrivals`, separate from the superadmin (`adronhall@proton.me`)

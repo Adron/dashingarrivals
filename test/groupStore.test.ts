@@ -3,10 +3,12 @@ import { config } from "@/lib/config";
 import { errorMessage } from "@/lib/accountApi";
 import {
   forgetGroups,
+  GroupAccessRevokedError,
   GroupStorageFullError,
   GROUP_STORAGE_FULL_MESSAGE,
   list,
   remove,
+  restoreGroupAccess,
   save,
 } from "@/lib/groupStore";
 import { sanitizeGroups, type StopGroup } from "@/lib/stopGroups";
@@ -41,6 +43,18 @@ function execute(command: (string | number)[]) {
   const [op, key, ...args] = command.map(String);
   const hash = hashes.get(key) ?? new Map<string, string>();
   switch (op.toLowerCase()) {
+    case "eval": {
+      const [, userKey, field, json] = args;
+      const data = hashes.get(userKey) ?? new Map<string, string>();
+      if (key.includes('redis.call("DEL"')) {
+        hashes.set(userKey, new Map([["!revoked", "1"]]));
+      } else {
+        if (data.has("!revoked")) return { result: 0 };
+        data.set(field, json);
+        hashes.set(userKey, data);
+      }
+      return { result: 1 };
+    }
     case "hset":
       for (let i = 0; i < args.length; i += 2) hash.set(args[i], args[i + 1]);
       hashes.set(key, hash);
@@ -99,7 +113,7 @@ describe("group storage", () => {
     expect(Buffer.byteLength(JSON.stringify(groups))).toBeGreaterThan(250_000);
     await Promise.all(groups.map((g) => save("alice", g)));
     expect(await list("alice")).toEqual(groups);
-    expect(commands.filter(([op]) => op === "hset")).toHaveLength(500);
+    expect(commands.filter(([op]) => op === "eval")).toHaveLength(500);
     expect(commands.filter(([op]) => op === "hscan")).toHaveLength(5);
   });
 
@@ -110,6 +124,19 @@ describe("group storage", () => {
     await forgetGroups("alice");
     expect(await list("alice")).toEqual([]);
     expect(await list("bob")).toEqual([group(2)]);
+  });
+
+  it("blocks an already-authorized save after cleanup until access is granted again", async () => {
+    await save("alice", group(1));
+    await forgetGroups("alice");
+    const err = await save("alice", group(2)).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(GroupAccessRevokedError);
+    expect(errorMessage(err)).toMatchObject({ status: 403, code: "entitlement_required" });
+    expect(await list("alice")).toEqual([]);
+    await restoreGroupAccess("alice");
+    await restoreGroupAccess("alice");
+    await save("alice", group(3));
+    expect(await list("alice")).toEqual([group(3)]);
   });
 
   it.each([

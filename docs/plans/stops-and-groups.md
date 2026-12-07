@@ -162,7 +162,7 @@ and `remove(userId, id)` so a future backend change does not affect the groups U
 
 **Implementation and deployment:**
 - One persistent hash `groups:u:<SHA-256 of namespaced Substratal user id>` per
-  account; one JSON field per group id, no TTL. Single-field `HSET`/`HDEL` preserves
+  account; one JSON field per group id, no TTL. Single-field writes/deletes preserve
   other groups during concurrent edits. The same group's last write wins.
 - Listing follows every `HSCAN` cursor and deduplicates results; no list slicing
   or whole-list write. As with Redis scans generally, concurrent changes are not
@@ -180,17 +180,21 @@ and `remove(userId, id)` so a future backend change does not affect the groups U
   **durable, non-evicting** Redis before enabling groups. Missing configuration
   returns 503 `group_storage_unavailable`, never a successful in-memory save.
   Do not flush this database as a disposable cache; it now contains account data.
-- Subscribe the existing signed webhook to **`user.deleted`** in addition to
-  `access.revoked` and `role.removed` (update existing subscriptions in Substratal,
+- Subscribe the existing signed webhook to **`user.deleted`** and **`access.granted`**
+  in addition to `access.revoked` and `role.removed` (update existing subscriptions in Substratal,
   or run `scripts/register-dashingarrivals.sh webhook` to create one).
-  Revocation/deletion delete the account's entire group hash and popularity
-  contribution, idempotently; failures return 500 so Substratal retries.
+  Revocation/deletion delete the account's groups and popularity contribution,
+  idempotently; failures return 500 so Substratal retries. An atomic Lua operation
+  replaces the group hash with a `!revoked` marker; saves atomically check the
+  marker before writing, preventing in-flight requests from recreating deleted
+  data. Only a signed `access.granted` removes this marker; it restores permission
+  to save, never old groups. Marker fields are not returned as groups.
   `user.deleted` is in the contract's `WebhookEvent` enum; verify delivery in the
   deployed environment, including the account-deletion flow.
 - Automated tests exercise the real Upstash SDK against a fake REST service:
   round trip, concurrent saves, account isolation, cleanup, the 100th save, a
   complete 500-group list exceeding 250 KB, and explicit capacity errors.
-  These are **not live backend capacity measurements**.
+  These are **not live backend capacity measurements or live Lua execution tests**.
 
 **Remaining operational verification:** Ask Substratal support for the settings
 limit and dynamic-key rules. On an authorized disposable account, register an
