@@ -8,8 +8,11 @@ vi.mock("@/lib/config", () => ({ config: { substratalWebhookSecrets: ["test-sign
 vi.mock("@/lib/groupStore", () => ({ forgetGroups: vi.fn(), restoreGroupAccess: vi.fn() }));
 vi.mock("@/lib/popularRoutes", () => ({ forgetUser: vi.fn() }));
 
-function delivery(type: string, userId: unknown = "usr_1", valid = true) {
-  const raw = JSON.stringify({ id: "event_1", type, data: { user_id: userId } });
+const CREATED_AT = "2026-12-07T17:00:00.000Z";
+const LIFECYCLE = { id: "event_1", createdAt: Date.parse(CREATED_AT) };
+
+function delivery(type: string, userId: unknown = "usr_1", valid = true, createdAt: unknown = CREATED_AT) {
+  const raw = JSON.stringify({ id: "event_1", type, created_at: createdAt, data: { user_id: userId } });
   const t = Math.floor(Date.now() / 1000);
   const sig = createHmac("sha256", valid ? "test-signing-secret" : "wrong")
     .update(`${t}.${raw}`).digest("hex");
@@ -25,7 +28,7 @@ beforeEach(() => {
 describe("group webhook cleanup", () => {
   it("restores writes on a signed access grant without restoring deleted groups", async () => {
     expect((await POST(delivery("access.granted"))).status).toBe(200);
-    expect(restoreGroupAccess).toHaveBeenCalledWith("usr_1");
+    expect(restoreGroupAccess).toHaveBeenCalledWith("usr_1", LIFECYCLE);
     expect(forgetGroups).not.toHaveBeenCalled();
     expect(forgetUser).not.toHaveBeenCalled();
   });
@@ -33,8 +36,8 @@ describe("group webhook cleanup", () => {
   it.each(["access.revoked", "user.deleted"])("cleans up on signed %s deliveries and retries safely", async (type) => {
     expect((await POST(delivery(type))).status).toBe(200);
     expect((await POST(delivery(type))).status).toBe(200);
-    expect(forgetGroups).toHaveBeenNthCalledWith(1, "usr_1");
-    expect(forgetGroups).toHaveBeenNthCalledWith(2, "usr_1");
+    expect(forgetGroups).toHaveBeenNthCalledWith(1, "usr_1", LIFECYCLE);
+    expect(forgetGroups).toHaveBeenNthCalledWith(2, "usr_1", LIFECYCLE);
     expect(forgetUser).toHaveBeenCalledWith("usr_1");
   });
 
@@ -55,5 +58,11 @@ describe("group webhook cleanup", () => {
     } finally {
       log.mockRestore();
     }
+  });
+
+  it("does not apply lifecycle events without an immutable creation time", async () => {
+    expect((await POST(delivery("access.granted", "usr_1", true, null))).status).toBe(400);
+    expect(forgetGroups).not.toHaveBeenCalled();
+    expect(restoreGroupAccess).not.toHaveBeenCalled();
   });
 });

@@ -1,4 +1,4 @@
-// POST /api/substratal/webhook — Substratal's access.revoked, user.deleted and role.removed
+// POST /api/substratal/webhook — Substratal's access lifecycle and role.removed
 // events, which its trust model asks every Application to subscribe to.
 //
 // We keep no server-side session store to purge: once a user's access to
@@ -29,7 +29,7 @@ export async function POST(req: Request) {
   );
   if (!ok) return NextResponse.json({ error: "invalid signature" }, { status: 401 });
 
-  let event: { id?: string; type?: string; data?: { user_id?: string } };
+  let event: { id?: string; type?: string; created_at?: string; data?: { user_id?: string } };
   try {
     event = JSON.parse(raw);
   } catch {
@@ -45,11 +45,16 @@ export async function POST(req: Request) {
     (event.type === "access.revoked" || event.type === "user.deleted" || event.type === "access.granted") &&
     typeof event.data?.user_id === "string" && event.data.user_id
   ) {
+    const createdAt = typeof event.created_at === "string" ? Date.parse(event.created_at) : NaN;
+    if (typeof event.id !== "string" || !event.id || !Number.isFinite(createdAt)) {
+      return NextResponse.json({ error: "missing lifecycle event id or creation time" }, { status: 400 });
+    }
+    const lifecycle = { id: event.id, createdAt };
     try {
       if (event.type === "access.granted") {
-        await restoreGroupAccess(event.data.user_id);
+        await restoreGroupAccess(event.data.user_id, lifecycle);
       } else {
-        await Promise.all([forgetUser(event.data.user_id), forgetGroups(event.data.user_id)]);
+        await Promise.all([forgetUser(event.data.user_id), forgetGroups(event.data.user_id, lifecycle)]);
       }
     } catch (err) {
       // Let Substratal retry the delivery.

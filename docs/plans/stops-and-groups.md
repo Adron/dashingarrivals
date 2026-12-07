@@ -188,7 +188,12 @@ and `remove(userId, id)` so a future backend change does not affect the groups U
   replaces the group hash with a `!revoked` marker; saves atomically check the
   marker before writing, preventing in-flight requests from recreating deleted
   data. Only a signed `access.granted` removes this marker; it restores permission
-  to save, never old groups. Marker fields are not returned as groups.
+  to save, never old groups. The hash retains the last event id and immutable
+  envelope `created_at` (not the signature's delivery time). Lua ignores older
+  events and duplicate ids; revocation wins when creation times tie. Thus an old
+  revocation retry cannot delete newly saved groups, nor an old grant clear a
+  newer revocation. Lifecycle events missing an id or creation time return 400.
+  Metadata fields are not returned as groups.
   `user.deleted` is in the contract's `WebhookEvent` enum; verify delivery in the
   deployed environment, including the account-deletion flow.
 - Automated tests exercise the real Upstash SDK against a fake REST service:

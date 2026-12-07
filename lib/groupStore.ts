@@ -40,9 +40,30 @@ const SAVE_GROUP = `
 if redis.call("HEXISTS", KEYS[1], "${REVOKED_FIELD}") == 1 then return 0 end
 redis.call("HSET", KEYS[1], ARGV[1], ARGV[2])
 return 1`;
-const FORGET_GROUPS = `
+// Use the signed event's immutable creation time, not the delivery timestamp.
+// Equal-time grants cannot override revocation; repeated events are no-ops.
+const EVENT_ORDER = `
+local previous = tonumber(redis.call("HGET", KEYS[1], "!event_time") or "-1")
+local incoming = tonumber(ARGV[1])
+if incoming < previous then return 0 end
+if incoming == previous then
+  if redis.call("HGET", KEYS[1], "!event_id") == ARGV[2] then return 0 end
+  if ARGV[3] == "grant" then return 0 end
+end
+`;
+const FORGET_GROUPS = EVENT_ORDER + `
 redis.call("DEL", KEYS[1])
-return redis.call("HSET", KEYS[1], "${REVOKED_FIELD}", "1")`;
+redis.call("HSET", KEYS[1], "${REVOKED_FIELD}", "1", "!event_time", ARGV[1], "!event_id", ARGV[2])
+return 1`;
+const RESTORE_ACCESS = EVENT_ORDER + `
+redis.call("HDEL", KEYS[1], "${REVOKED_FIELD}")
+redis.call("HSET", KEYS[1], "!event_time", ARGV[1], "!event_id", ARGV[2])
+return 1`;
+
+export interface GroupLifecycleEvent {
+  id: string;
+  createdAt: number;
+}
 
 let redis: Redis | undefined;
 
@@ -99,13 +120,13 @@ export async function remove(userId: string, id: string): Promise<void> {
 }
 
 /** Idempotent cleanup for signed revocation and account-deletion webhooks. */
-export async function forgetGroups(userId: string): Promise<void> {
+export async function forgetGroups(userId: string, event: GroupLifecycleEvent): Promise<void> {
   const userKey = key(userId);
-  await operation(() => client().eval(FORGET_GROUPS, [userKey], []));
+  await operation(() => client().eval(FORGET_GROUPS, [userKey], [String(event.createdAt), event.id, "revoke"]));
 }
 
 /** Re-enable saving only after a signed access.granted event. */
-export async function restoreGroupAccess(userId: string): Promise<void> {
+export async function restoreGroupAccess(userId: string, event: GroupLifecycleEvent): Promise<void> {
   const userKey = key(userId);
-  await operation(() => client().hdel(userKey, REVOKED_FIELD));
+  await operation(() => client().eval(RESTORE_ACCESS, [userKey], [String(event.createdAt), event.id, "grant"]));
 }

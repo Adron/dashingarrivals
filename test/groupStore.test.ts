@@ -44,15 +44,28 @@ function execute(command: (string | number)[]) {
   const hash = hashes.get(key) ?? new Map<string, string>();
   switch (op.toLowerCase()) {
     case "eval": {
-      const [, userKey, field, json] = args;
+      const [, userKey, ...params] = args;
       const data = hashes.get(userKey) ?? new Map<string, string>();
-      if (key.includes('redis.call("DEL"')) {
-        hashes.set(userKey, new Map([["!revoked", "1"]]));
+      if (key.includes("local previous")) {
+        const [time, id, action] = params;
+        const previous = Number(data.get("!event_time") ?? -1);
+        if (Number(time) < previous) return { result: 0 };
+        if (Number(time) === previous && (data.get("!event_id") === id || action === "grant")) {
+          return { result: 0 };
+        }
+        if (action === "revoke") {
+          data.clear();
+          data.set("!revoked", "1");
+        } else {
+          data.delete("!revoked");
+        }
+        data.set("!event_time", time);
+        data.set("!event_id", id);
       } else {
         if (data.has("!revoked")) return { result: 0 };
-        data.set(field, json);
-        hashes.set(userKey, data);
+        data.set(params[0], params[1]);
       }
+      hashes.set(userKey, data);
       return { result: 1 };
     }
     case "hset":
@@ -120,23 +133,36 @@ describe("group storage", () => {
   it("cleans up all groups idempotently and only for the specified user", async () => {
     await save("alice", group(1));
     await save("bob", group(2));
-    await forgetGroups("alice");
-    await forgetGroups("alice");
+    await forgetGroups("alice", { id: "revoked-1", createdAt: 1000 });
+    await forgetGroups("alice", { id: "revoked-1", createdAt: 1000 });
     expect(await list("alice")).toEqual([]);
     expect(await list("bob")).toEqual([group(2)]);
   });
 
   it("blocks an already-authorized save after cleanup until access is granted again", async () => {
     await save("alice", group(1));
-    await forgetGroups("alice");
+    await forgetGroups("alice", { id: "revoked-1", createdAt: 1000 });
     const err = await save("alice", group(2)).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(GroupAccessRevokedError);
     expect(errorMessage(err)).toMatchObject({ status: 403, code: "entitlement_required" });
     expect(await list("alice")).toEqual([]);
-    await restoreGroupAccess("alice");
-    await restoreGroupAccess("alice");
+    await restoreGroupAccess("alice", { id: "granted-2", createdAt: 2000 });
+    await restoreGroupAccess("alice", { id: "granted-2", createdAt: 2000 });
     await save("alice", group(3));
     expect(await list("alice")).toEqual([group(3)]);
+  });
+
+  it("ignores retried and older lifecycle events without deleting newer groups", async () => {
+    await forgetGroups("alice", { id: "revoked-1", createdAt: 1000 });
+    await restoreGroupAccess("alice", { id: "granted-2", createdAt: 2000 });
+    await save("alice", group(3));
+    await forgetGroups("alice", { id: "revoked-1", createdAt: 1000 });
+    expect(await list("alice")).toEqual([group(3)]);
+    await forgetGroups("alice", { id: "deleted-3", createdAt: 3000 });
+    await restoreGroupAccess("alice", { id: "granted-2", createdAt: 2000 });
+    await restoreGroupAccess("alice", { id: "same-time-grant", createdAt: 3000 });
+    await expect(save("alice", group(4))).rejects.toBeInstanceOf(GroupAccessRevokedError);
+    expect(await list("alice")).toEqual([]);
   });
 
   it.each([
