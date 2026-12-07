@@ -73,6 +73,32 @@ export async function fetchStopsForLocation(q: {
   }));
 }
 
+/** Stop metadata changes rarely; Next's data cache shares it across requests. */
+export async function fetchStop(stopId: string): Promise<Stop | null> {
+  const res = await fetch(obaUrl(`stop/${encodeURIComponent(stopId)}.json`), {
+    next: { revalidate: 86_400 },
+  });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const json = await res.json();
+  if (json?.code === 404) return null;
+  const stop: ObaStop | undefined = json?.data?.entry;
+  if (
+    !stop || stop.id !== stopId ||
+    !Number.isFinite(stop.lat) || Math.abs(stop.lat) > 90 ||
+    !Number.isFinite(stop.lon) || Math.abs(stop.lon) > 180
+  ) throw new Error("Invalid stop response");
+  return {
+    id: stop.id,
+    code: stop.code ?? "",
+    name: stop.name ?? stop.id,
+    lat: stop.lat,
+    lon: stop.lon,
+    direction: stop.direction || undefined,
+    routeIds: stop.routeIds ?? [],
+  };
+}
+
 /**
  * One OBA arrival → our Arrival: the real-time prediction when there is one,
  * else the scheduled time, plus the route's mode and how late or early it runs.
