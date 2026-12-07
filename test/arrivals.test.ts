@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { groupByMode } from "@/components/ArrivalList";
 import { parseMinutesAfter } from "@/lib/config";
-import { fetchArrivals, toArrival } from "@/lib/oba";
+import { fetchArrivals, fetchFerryTerminals, toArrival } from "@/lib/oba";
 import { routeMode } from "@/lib/routesLookup";
 
 const T = 1_700_000_000_000;
@@ -16,7 +16,8 @@ describe("routeMode", () => {
 
   it("falls back to the agency default, then to bus", () => {
     expect(routeMode("1_NOT_A_ROUTE")).toEqual({ agency: "KCM", mode: "bus" });
-    expect(routeMode("95_123")).toEqual({ mode: "bus" }); // agency we don't list
+    expect(routeMode("95_123")).toEqual({ agency: "WSF", mode: "ferry" });
+    expect(routeMode("999_123")).toEqual({ mode: "bus" });
     expect(routeMode("")).toEqual({ mode: "bus" });
   });
 });
@@ -49,10 +50,27 @@ describe("toArrival", () => {
       predictedArrivalTime: 0,
       scheduledArrivalTime: T,
     });
+
     expect(a.predicted).toBe(false);
     expect(a.arrivalTime).toBe(T);
     expect(a.deviationMs).toBeUndefined();
     expect(a.mode).toBe("bus");
+  });
+
+  it("uses ferry departure times and falls back to scheduled departures", () => {
+    const raw = {
+      routeId: "95_123", tripHeadsign: "Bainbridge Island",
+      scheduledArrivalTime: T, scheduledDepartureTime: T + 60_000,
+      predictedArrivalTime: T + 120_000, predictedDepartureTime: T + 180_000,
+    };
+    expect(toArrival({ ...raw, predicted: true })).toMatchObject({
+      mode: "ferry", agency: "WSF", headsign: "Bainbridge Island",
+      predicted: true, scheduledTime: T + 60_000, arrivalTime: T + 180_000,
+      deviationMs: 120_000,
+    });
+    expect(toArrival({ ...raw, predicted: false })).toMatchObject({
+      predicted: false, arrivalTime: T + 60_000,
+    });
   });
 });
 
@@ -80,6 +98,29 @@ describe("fetchArrivals", () => {
     const url = new URL(fetchMock.mock.calls[0][0]);
     expect(url.pathname).toBe("/api/where/arrivals-and-departures-for-stop/1_1040.json");
     expect(url.searchParams.get("minutesAfter")).toBe("60");
+  });
+
+  it("requests a longer window for ferry terminals", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ data: { entry: { arrivalsAndDepartures: [] } } })),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    await fetchArrivals("95_SEA");
+    expect(new URL(fetchMock.mock.calls[0][0]).searchParams.get("minutesAfter")).toBe("180");
+  });
+
+  it("loads agency 95 terminal IDs and valid coordinates", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ data: { list: [
+      { id: "95_SEA", name: "Seattle", lat: 47.6, lon: -122.34 },
+      { id: "1_10", lat: 47.6, lon: -122.34 },
+      { id: "95_BAD", lat: null, lon: -122.34 },
+    ] } })));
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await fetchFerryTerminals()).toEqual([{
+      id: "95_SEA", name: "Seattle", code: "", lat: 47.6, lon: -122.34,
+      direction: undefined, routeIds: [],
+    }]);
+    expect(new URL(fetchMock.mock.calls[0][0]).pathname).toBe("/api/where/stops-for-agency/95.json");
   });
 });
 

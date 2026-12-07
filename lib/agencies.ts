@@ -29,6 +29,7 @@ export const AGENCIES: AgencyConfig[] = [
   { code: "PT", name: "Pierce Transit", obaId: "3", defaultType: "bus", enabled: true },
   { code: "KT", name: "Kitsap Transit", obaId: "20", defaultType: "bus", enabled: true },
   { code: "ET", name: "Everett Transit", obaId: "97", defaultType: "bus", enabled: true },
+  { code: "WSF", name: "Washington State Ferries", obaId: "95", defaultType: "ferry", enabled: false },
 
   // Not yet enabled (Olympia area).
   { code: "IT", name: "Intercity Transit", obaId: "19", defaultType: "bus", enabled: false },

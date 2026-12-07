@@ -23,6 +23,8 @@ const ICON_TYPES: VehicleType[] = ["bus", "train", "ferry"];
 const STOP_SOURCE = "stops";
 const STOP_LAYER = "stops-circle";
 const STOP_MIN_ZOOM = 14; // only show stops when zoomed in
+const FERRY_STOP_SOURCE = "ferry-terminals";
+const FERRY_STOP_LAYER = "ferry-terminals-circle";
 
 // Route overlay: the clicked route's shape (line + casing) and its stops.
 const ROUTE_SOURCE = "route-shape";
@@ -232,6 +234,32 @@ export default function MapView({ snapshot }: { snapshot: VehicleSnapshot | null
 
     // Load stops for the current viewport (only when zoomed in), debounced.
     let stopsTimer: ReturnType<typeof setTimeout> | undefined;
+    let ferryStops: GeoJSON.FeatureCollection | null = null;
+    let ferryLoading = false;
+    let disposed = false;
+    const loadFerryStops = async () => {
+      if (ferryStops || ferryLoading) return;
+      ferryLoading = true;
+      try {
+        const res = await fetch("/api/ferry-terminals");
+        if (!res.ok) return;
+        const { stops } = (await res.json()) as { stops: Stop[] };
+        if (disposed) return;
+        ferryStops = {
+          type: "FeatureCollection",
+          features: stops.map((s) => ({
+            type: "Feature",
+            geometry: { type: "Point", coordinates: [s.lon, s.lat] },
+            properties: { id: s.id, code: s.code, name: s.name, direction: s.direction ?? "" },
+          })),
+        };
+        (map.getSource(FERRY_STOP_SOURCE) as maplibregl.GeoJSONSource | undefined)?.setData(ferryStops);
+      } catch {
+        // The next map move retries.
+      } finally {
+        ferryLoading = false;
+      }
+    };
     const loadStops = async () => {
       const m = mapRef.current;
       const src = m?.getSource(STOP_SOURCE) as maplibregl.GeoJSONSource | undefined;
@@ -253,7 +281,7 @@ export default function MapView({ snapshot }: { snapshot: VehicleSnapshot | null
         const { stops } = (await res.json()) as { stops: Stop[] };
         src.setData({
           type: "FeatureCollection",
-          features: (stops ?? []).map((s) => ({
+          features: (stops ?? []).filter((s) => !ferryStops || !s.id.startsWith("95_")).map((s) => ({
             type: "Feature",
             geometry: { type: "Point", coordinates: [s.lon, s.lat] },
             properties: { id: s.id, code: s.code, name: s.name, direction: s.direction ?? "" },
@@ -329,6 +357,24 @@ export default function MapView({ snapshot }: { snapshot: VehicleSnapshot | null
           },
         });
       }
+
+      if (!map.getSource(FERRY_STOP_SOURCE)) {
+        map.addSource(FERRY_STOP_SOURCE, { type: "geojson", data: ferryStops ?? EMPTY_FC });
+      }
+      if (!map.getLayer(FERRY_STOP_LAYER)) {
+        map.addLayer({
+          id: FERRY_STOP_LAYER,
+          type: "circle",
+          source: FERRY_STOP_SOURCE,
+          paint: {
+            "circle-radius": ["interpolate", ["linear"], ["zoom"], 5, 4, 14, 6, 18, 8],
+            "circle-color": "#ffffff",
+            "circle-stroke-color": "#0369a1",
+            "circle-stroke-width": 2,
+          },
+        });
+      }
+      void loadFerryStops();
 
       if (!map.getSource(SOURCE_ID)) {
         map.addSource(SOURCE_ID, {
@@ -452,6 +498,7 @@ export default function MapView({ snapshot }: { snapshot: VehicleSnapshot | null
       map.on("styleimagemissing", (e) => void addMissingIcon(e.id));
 
       const onStopClick = (e: maplibregl.MapLayerMouseEvent) => {
+        if (map.getLayer(LAYER_ID) && map.queryRenderedFeatures(e.point, { layers: [LAYER_ID] }).length) return;
         const f = e.features?.[0];
         if (f) selectStopFeature(f);
       };
@@ -465,6 +512,9 @@ export default function MapView({ snapshot }: { snapshot: VehicleSnapshot | null
       map.on("click", STOP_LAYER, onStopClick);
       map.on("mouseenter", STOP_LAYER, setPointer);
       map.on("mouseleave", STOP_LAYER, clearPointer);
+      map.on("click", FERRY_STOP_LAYER, onStopClick);
+      map.on("mouseenter", FERRY_STOP_LAYER, setPointer);
+      map.on("mouseleave", FERRY_STOP_LAYER, clearPointer);
 
       // Route-overlay stops behave exactly like viewport stops (open arrivals).
       map.on("click", ROUTE_STOP_LAYER, onStopClick);
@@ -472,6 +522,7 @@ export default function MapView({ snapshot }: { snapshot: VehicleSnapshot | null
       map.on("mouseleave", ROUTE_STOP_LAYER, clearPointer);
 
       map.on("moveend", () => {
+        void loadFerryStops();
         clearTimeout(stopsTimer);
         stopsTimer = setTimeout(loadStops, 350);
       });
@@ -521,6 +572,7 @@ export default function MapView({ snapshot }: { snapshot: VehicleSnapshot | null
     });
 
     return () => {
+      disposed = true;
       cancelAnimationFrame(rafRef.current);
       clearTimeout(stopsTimer);
       resizeObserver.disconnect();
