@@ -31,6 +31,8 @@ export interface ObaArrival {
   predicted?: boolean;
   predictedArrivalTime?: number;
   scheduledArrivalTime?: number;
+  predictedDepartureTime?: number;
+  scheduledDepartureTime?: number;
   status?: string;
 }
 
@@ -73,15 +75,39 @@ export async function fetchStopsForLocation(q: {
   }));
 }
 
+/** All WSF stops, using the same OBA ids accepted by the arrivals API. */
+export async function fetchFerryTerminals(): Promise<Stop[]> {
+  const res = await fetch(obaUrl("stops-for-agency/95.json"), { cache: "no-store" });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const json = await res.json();
+  const list: ObaStop[] = json?.data?.list ?? [];
+  return list
+    .filter((s) => s.id?.startsWith("95_") && Number.isFinite(s.lat) && Number.isFinite(s.lon))
+    .map((s) => ({
+      id: s.id,
+      code: s.code ?? "",
+      name: s.name ?? "",
+      lat: s.lat,
+      lon: s.lon,
+      direction: s.direction || undefined,
+      routeIds: s.routeIds ?? [],
+    }));
+}
+
 /**
  * One OBA arrival → our Arrival: the real-time prediction when there is one,
  * else the scheduled time, plus the route's mode and how late or early it runs.
  */
 export function toArrival(a: ObaArrival): Arrival {
-  const scheduledTime = a.scheduledArrivalTime ?? 0;
-  const predicted = !!a.predicted && !!a.predictedArrivalTime;
-  const arrivalTime = predicted ? (a.predictedArrivalTime as number) : scheduledTime;
   const { agency, mode } = routeMode(a.routeId ?? "");
+  const scheduledTime = agency === "WSF"
+    ? a.scheduledDepartureTime || a.scheduledArrivalTime || 0
+    : a.scheduledArrivalTime || 0;
+  const prediction = agency === "WSF"
+    ? a.predictedDepartureTime || a.predictedArrivalTime
+    : a.predictedArrivalTime;
+  const predicted = !!a.predicted && !!prediction;
+  const arrivalTime = predicted ? (prediction as number) : scheduledTime;
   return {
     routeId: a.routeId,
     routeShortName: a.routeShortName || a.routeLongName || "",
@@ -99,7 +125,9 @@ export function toArrival(a: ObaArrival): Arrival {
 /** Real-time arrivals/departures for a stop, soonest first. */
 export async function fetchArrivals(stopId: string): Promise<StopArrivals> {
   const path = `arrivals-and-departures-for-stop/${encodeURIComponent(stopId)}.json`;
-  const res = await fetch(obaUrl(path, { minutesAfter: config.arrivalsMinutesAfter }), {
+  const res = await fetch(obaUrl(path, {
+    minutesAfter: stopId.startsWith("95_") ? 180 : config.arrivalsMinutesAfter,
+  }), {
     cache: "no-store",
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);

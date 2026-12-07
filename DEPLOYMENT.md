@@ -34,6 +34,8 @@ using the shared `TEST` key — but set at least `OBA_API_KEY` for real traffic.
 |---|---|---|---|
 | `OBA_API_KEY` | _your OBA key_ | Recommended | Falls back to `TEST` (rate-limited). |
 | `OBA_BASE_URL` | `https://api.pugetsound.onebusaway.org` | No | Default already correct. |
+| `WSDOT_API_ACCESS_CODE` | _your WSDOT access code_ | No | Optional for the existing vessel-positions feed; ferry terminal stops and departures use OBA and do not require it. |
+
 | `NEXT_PUBLIC_BASEMAP_STYLE_URL` | `https://tiles.openfreemap.org/styles/liberty` | No | MapLibre basemap. |
 | `NEXT_PUBLIC_POLL_MS` | `5000` | No | Client vehicle poll interval (ms). |
 | `CACHE_TTL_MS` | `5000` | No | Server snapshot freshness (ms). |
@@ -43,6 +45,12 @@ using the shared `TEST` key — but set at least `OBA_API_KEY` for real traffic.
 | `SUBSTRATAL_API_URL` | `https://api.substratalapps.com` | No | Default already correct. |
 | `SUBSTRATAL_APP_ID` | `app_dashing-arrivals` | No | Default already correct. |
 | `SUBSTRATAL_WEBHOOK_SECRET` | _`whsec_…` from step 3a_ | With accounts | Verifies Substratal webhooks. |
+
+Ferry terminals use OneBusAway agency 95 stop IDs and its scheduled or, when
+available, predicted departures. Terminal departures request a three-hour
+window because sailings can be infrequent. WSDOT vessel positions are separate;
+they are not matched to individual sailings. The WSDOT schedule and terminal
+APIs require an access code and are not used for terminal departures.
 
 ## 3. (Optional) Shared cache with Upstash Redis
 
