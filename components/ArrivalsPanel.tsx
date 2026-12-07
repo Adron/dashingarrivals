@@ -1,14 +1,15 @@
 "use client";
 
-// Slide-in panel showing live arrival countdowns for the selected stop.
+// Slide-in panel showing live arrival countdowns for the selected stop,
+// grouped by mode.
 // Bottom sheet on mobile, right-side panel on larger screens.
 
 import { useSyncExternalStore } from "react";
+import ArrivalList from "@/components/ArrivalList";
 import FavoriteStar from "@/components/FavoriteStar";
 import { useAccount, useIsFavoriteStop } from "@/lib/account";
 import { useSelectedStop } from "@/lib/store";
 import { useStopArrivals } from "@/components/useStopArrivals";
-import { formatCountdown } from "@/lib/time";
 import type { Alert } from "@/lib/types";
 
 // Ticking clock so countdowns update between the 20s arrival polls.
@@ -105,33 +106,7 @@ export default function ArrivalsPanel({ alerts }: { alerts: Alert[] }) {
             {loading && !data ? "Loading arrivals…" : "No upcoming arrivals."}
           </p>
         )}
-        <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
-          {arrivals.map((a, i) => {
-            const label = formatCountdown(a.arrivalTime, now);
-            const due = label === "Due";
-            return (
-              <li key={`${a.routeShortName}-${a.arrivalTime}-${i}`} className="flex items-center gap-3 px-2 py-2.5">
-                <span className="inline-flex min-w-11 shrink-0 items-center justify-center rounded-md bg-zinc-900 px-2 py-1 text-xs font-semibold text-white dark:bg-zinc-100 dark:text-zinc-900">
-                  {a.routeShortName || "—"}
-                </span>
-                <span className="min-w-0 flex-1 truncate text-sm">{a.headsign}</span>
-                <span
-                  className={`shrink-0 text-sm font-semibold tabular-nums ${
-                    due ? "text-green-600 dark:text-green-400" : ""
-                  }`}
-                  title={a.predicted ? "Real-time" : "Scheduled"}
-                >
-                  {label}
-                  {a.predicted ? (
-                    <span className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-green-500 align-middle" />
-                  ) : (
-                    <span className="ml-1 text-[10px] font-normal text-zinc-400">sched</span>
-                  )}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
+        <ArrivalList arrivals={arrivals} now={now} />
       </div>
     </aside>
   );

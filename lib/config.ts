@@ -4,12 +4,24 @@
 
 // Use `||` (not `??`) for defaults so an env var set to an EMPTY string in the
 // host falls back to the default rather than producing "" / NaN.
+/** Arrivals look-ahead in minutes: a whole number from 5 to 180, else 60. */
+export function parseMinutesAfter(v: string | undefined): number {
+  const n = Number(v);
+  return Number.isInteger(n) && n >= 5 && n <= 180 ? n : 60;
+}
+
 export const config = {
   obaBaseUrl: process.env.OBA_BASE_URL || "https://api.pugetsound.onebusaway.org",
   obaApiKey: process.env.OBA_API_KEY || "TEST",
 
   /** How long a built snapshot is considered fresh, in ms. */
   cacheTtlMs: Number(process.env.CACHE_TTL_MS) || 5000,
+
+  /**
+   * How far ahead to ask OneBusAway for a stop's arrivals, in minutes. OBA's own
+   * default (35) hides the next scheduled trip on infrequent routes.
+   */
+  arrivalsMinutesAfter: parseMinutesAfter(process.env.ARRIVALS_MINUTES_AFTER),
 
   /** WSDOT ferries vessel-locations API. Access code is optional (currently open). */
   wsfBaseUrl: process.env.WSF_BASE_URL ?? "https://www.wsdot.wa.gov/ferries/api/vessels/rest",

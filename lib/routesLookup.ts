@@ -3,6 +3,7 @@
 // human route labels and a correct type (Link/Sounder → train, ferries → ferry).
 
 import routesData from "@/data/routes.json";
+import { AGENCIES } from "@/lib/agencies";
 import type { RoutesLookup } from "@/lib/gtfs/normalize";
 import type { VehicleType } from "@/lib/types";
 
@@ -55,4 +56,16 @@ export function routesForAgency(agencyCode: string): RoutesLookup {
   }
   cache[agencyCode] = lookup;
   return lookup;
+}
+
+/**
+ * Agency and mode for a OneBusAway route id ("<obaId>_<routeId>", e.g.
+ * "40_100479" → ST, train). Unknown agencies or routes count as buses.
+ */
+export function routeMode(obaRouteId: string): { agency?: string; mode: VehicleType } {
+  const sep = obaRouteId.indexOf("_");
+  const agency = AGENCIES.find((a) => a.obaId === obaRouteId.slice(0, sep));
+  if (sep < 0 || !agency) return { mode: "bus" };
+  const route = routesForAgency(agency.code)[obaRouteId.slice(sep + 1)];
+  return { agency: agency.code, mode: route?.type ?? agency.defaultType };
 }
