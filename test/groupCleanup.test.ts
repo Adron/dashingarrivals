@@ -1,0 +1,52 @@
+import { createHmac } from "node:crypto";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { POST } from "@/app/api/substratal/webhook/route";
+import { forgetGroups } from "@/lib/groupStore";
+import { forgetUser } from "@/lib/popularRoutes";
+
+vi.mock("@/lib/config", () => ({ config: { substratalWebhookSecrets: ["test-signing-secret"] } }));
+vi.mock("@/lib/groupStore", () => ({ forgetGroups: vi.fn() }));
+vi.mock("@/lib/popularRoutes", () => ({ forgetUser: vi.fn() }));
+
+function delivery(type: string, userId: unknown = "usr_1", valid = true) {
+  const raw = JSON.stringify({ id: "event_1", type, data: { user_id: userId } });
+  const t = Math.floor(Date.now() / 1000);
+  const sig = createHmac("sha256", valid ? "test-signing-secret" : "wrong")
+    .update(`${t}.${raw}`).digest("hex");
+  return new Request("https://example.com/api/substratal/webhook", {
+    method: "POST", body: raw, headers: { "Substratal-Signature": `t=${t},v1=${sig}` },
+  });
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+});
+
+describe("group webhook cleanup", () => {
+  it.each(["access.revoked", "user.deleted"])("cleans up on signed %s deliveries and retries safely", async (type) => {
+    expect((await POST(delivery(type))).status).toBe(200);
+    expect((await POST(delivery(type))).status).toBe(200);
+    expect(forgetGroups).toHaveBeenNthCalledWith(1, "usr_1");
+    expect(forgetGroups).toHaveBeenNthCalledWith(2, "usr_1");
+    expect(forgetUser).toHaveBeenCalledWith("usr_1");
+  });
+
+  it("does not delete data for invalid signatures, unrelated events or malformed user ids", async () => {
+    expect((await POST(delivery("user.deleted", "usr_1", false))).status).toBe(401);
+    expect((await POST(delivery("role.removed"))).status).toBe(200);
+    expect((await POST(delivery("user.deleted", {}))).status).toBe(200);
+    expect(forgetGroups).not.toHaveBeenCalled();
+    expect(forgetUser).not.toHaveBeenCalled();
+  });
+
+  it("returns 500 on a cleanup failure so the webhook is retried", async () => {
+    vi.mocked(forgetGroups).mockRejectedValueOnce(new Error("Redis unavailable"));
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      expect((await POST(delivery("user.deleted"))).status).toBe(500);
+      expect((await POST(delivery("user.deleted"))).status).toBe(200);
+    } finally {
+      log.mockRestore();
+    }
+  });
+});

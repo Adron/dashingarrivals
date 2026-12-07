@@ -28,7 +28,7 @@ default marked _(default)_.
 | Arrivals panel: live countdowns, "sched" fallback, alerts for the stop, ☆ save stop | `components/ArrivalsPanel.tsx`, `useStopArrivals` (20 s), `/api/stops/[id]/arrivals` | Extended: arrivals grouped by mode, a delay note, and an **＋ Add to board** button next to ☆. |
 | Service alerts pill + drawer (top center, left drawer) | `components/AlertsBar.tsx` | Unchanged. The board shows the same per-stop alert notice the arrivals panel does. |
 | Saved menu: Top 5 Routes, saved stops (cap 20), Most Popular Top 5 when signed out | `components/AccountControls.tsx`, `useAccount` | Gains a **Groups** section: open on the map, open the arrivals page ↗, rename, delete. |
-| Accounts through Substratal; nothing kept in the browser (PR #15) | `lib/account.ts`, `lib/accountSettings.ts`, `PATCH /api/account/settings` | Groups are a new settings key, with the same request queue and sanitize-on-write. The board is kept in the URL, not in storage. |
+| Accounts through Substratal; nothing kept in the browser (PR #15) | `lib/account.ts`, `lib/accountSettings.ts`, `PATCH /api/account/settings` | Groups use the Redis-backed `lib/groupStore.ts` through `/api/account/groups` (§5.4). The board is kept in the URL, not in storage. |
 | Map focus requests ("fly to saved stop") | `useMapFocus` | Reused to fit the map to a group's stops. |
 | Theme swap rebuilds basemap layers | `installLayers` in MapView | New layers are added there too, so they survive the swap. |
 
@@ -130,21 +130,78 @@ next scheduled trip on infrequent routes.
 
 The single-stop endpoint stays for the Stop tab.
 
-### 5.4 Groups in account settings (unlimited)
-- A new Substratal settings key **`stop_groups`** (`x-pii`), added to
-  `scripts/register-dashingarrivals.sh`. **You re-run that script once** so the schema
-  update PATCHes the existing app.
-- Server-side caps in `sanitizePatch`: **5 stops per group**, names 1–40 characters,
-  **no limit on how many groups**. To keep that honest, each stop inside a group is
-  stored compactly (id, code, name, lat, lon, direction: about 120 bytes), so 100 groups
-  is about 60 KB.
-- **Substratal's maximum size for a settings document is unknown, so it has to be checked
-  first.** If there is a ceiling, the app shows a clear "your account's storage is full"
-  message instead of a group cap. If the ceiling is low, groups move to one settings key
-  per group, or to the site's Redis keyed by account id (Q6).
-- Writes go through `useAccount`'s request queue. Edits replace the whole list, as
-  favorites do today. Two tabs saving at once means the last write wins (that's how
-  favorites behave already).
+### 5.4 Group storage decision (#20, 2026-12-07)
+
+**Use the site's persistent Redis, not Substratal settings.** There is no product
+group-count limit. `lib/groupStore.ts` exposes `list(userId)`, `save(userId, group)`
+and `remove(userId, id)` so a future backend change does not affect the groups UI.
+`lib/stopGroups.ts` enforces 1–5 stops and a trimmed 1–40-character name.
+
+**Limit evidence and what was not measured:**
+- Substratal's settings-value/document limit, dynamic-key support, and oversized
+  settings error code remain **unverified**. The published
+  [API contract](https://github.com/CompositeCode/substratalapps-ios/blob/main/api-contract/openapi.yaml)
+  (1.0.0-draft.9; a target contract, not a production guarantee) specifies no byte
+  ceiling for app settings. The docs at <https://docs.substratalapps.com> and API at
+  <https://api.substratalapps.com> failed DNS resolution in the implementation
+  environment. No throwaway-account PATCH or support conversation took place.
+  There is no measured largest accepted Substratal payload to report.
+- Consequently, neither the ≥250 KB criterion for one `stop_groups` value nor
+  dynamic keys could be established. Redis is the conservative fallback, rather
+  than claiming an invented Substratal limit or risking a whole-list save failure.
+- Upstash documents **10 MB per request** and **100 MB per record** on Free/PAYG:
+  [limits](https://upstash.com/docs/redis/overall/billing),
+  [request-size error](https://upstash.com/docs/redis/troubleshooting/max_request_size_exceeded),
+  [record-size error](https://upstash.com/docs/redis/troubleshooting/max_record_size_exceeded),
+  [database-capacity error](https://upstash.com/docs/redis/troubleshooting/db_capacity_quota_exceeded).
+  The selected application guard is **9,000,000 UTF-8 bytes per serialized group
+  write**, below the documented 10 MB request ceiling with envelope headroom.
+  Valid compact five-stop groups are much smaller. This is a transport guard,
+  **not** an account-size quota; actual account capacity is the deployed Redis
+  plan's record/storage limit, not a promise of infinite physical storage.
+
+**Implementation and deployment:**
+- One persistent hash `groups:u:<SHA-256 of namespaced Substratal user id>` per
+  account; one JSON field per group id, no TTL. Single-field `HSET`/`HDEL` preserves
+  other groups during concurrent edits. The same group's last write wins.
+- Listing follows every `HSCAN` cursor and deduplicates results; no list slicing
+  or whole-list write. As with Redis scans generally, concurrent changes are not
+  a point-in-time snapshot.
+- `GET /api/account/groups` returns `{ groups }`; `PUT` accepts `{ group }` and
+  returns the cleaned `{ group }`; `DELETE ?id=<id>` removes one group.
+  All authenticate the session and check Substratal app access before touching
+  Redis. User ids are never accepted from the browser. Responses are `no-store`.
+- Size/capacity errors (`ERR max request size exceeded`, `ERR max single record
+  size exceeded`, `ERR DB capacity quota exceeded` and Redis OOM) return
+  HTTP 413, code `group_storage_full`, with **"Your account can't hold more groups.
+  Delete one to save this."** Future group controls must display this API message.
+  Quota failures leave previously saved groups intact; deletion remains available.
+- Configure the existing `KV_REST_API_*` / `UPSTASH_REDIS_REST_*` variables for
+  **durable, non-evicting** Redis before enabling groups. Missing configuration
+  returns 503 `group_storage_unavailable`, never a successful in-memory save.
+  Do not flush this database as a disposable cache; it now contains account data.
+- Subscribe the existing signed webhook to **`user.deleted`** in addition to
+  `access.revoked` and `role.removed` (update existing subscriptions in Substratal,
+  or run `scripts/register-dashingarrivals.sh webhook` to create one).
+  Revocation/deletion delete the account's entire group hash and popularity
+  contribution, idempotently; failures return 500 so Substratal retries.
+  `user.deleted` is in the contract's `WebhookEvent` enum; verify delivery in the
+  deployed environment, including the account-deletion flow.
+- Automated tests exercise the real Upstash SDK against a fake REST service:
+  round trip, concurrent saves, account isolation, cleanup, the 100th save, a
+  complete 500-group list exceeding 250 KB, and explicit capacity errors.
+  These are **not live backend capacity measurements**.
+
+**Remaining operational verification:** Ask Substratal support for the settings
+limit and dynamic-key rules. On an authorized disposable account, register an
+`x-pii` array `stop_groups` schema, back up its overrides, PATCH
+`/users/me/apps/app_dashing-arrivals/settings` with `{ "overrides": {
+"stop_groups": [...] } }` at increasing UTF-8 sizes (64 KB, 128 KB, 250 KB,
+512 KB, 1 MB, then bisect around failure). Record both the value and complete
+request byte counts, largest accepted value, HTTP status and `error.code` of the
+first rejection; restore the original overrides afterward. Do not probe a real
+user's groups. Confirm Redis's deployed plan limits and signed deletion delivery.
+No Substratal schema update is needed for the chosen Redis storage.
 
 ## 6. Secondary page: `/groups/[id]` (arrivals only)
 
@@ -154,8 +211,8 @@ The single-stop endpoint stays for the Stop tab.
   live or sched. Alerts for the group's stops and routes show as a notice above the
   timeline. There's no map, filters or
   TopBar, just a small "← Map" link back to `/?group=<id>`.
-- **Data:** it reads the group from the signed-in account (`/api/auth/session` already
-  returns the settings) and polls `/api/arrivals?stops=…`.
+- **Data:** it reads groups through the authenticated `/api/account/groups`
+  endpoint and polls `/api/arrivals?stops=…`.
 - **Signed out, or the group isn't found:** a short message with Sign in, using the
   existing `SignInDialog`. A group belongs to the account that made it (Q3 asks about
   sharing or kiosk use).
@@ -226,18 +283,10 @@ export interface StopGroup {
 }
 
 export function sanitizeGroups(v: unknown): StopGroup[];        // drop malformed, dedupe ids/stops, cap stops + name
-export function groupsToSubstratal(g: StopGroup[]): unknown[];  // snake_case wire format
-export function groupsFromSubstratal(v: unknown): StopGroup[];
-```
-
-```ts
-// lib/accountSettings.ts — extended
-export interface AccountSettings {
-  theme: ThemeMode | null;
-  favoriteRoutes: FavoriteRoute[];
-  favoriteStops: FavoriteStop[];
-  stopGroups: StopGroup[];   // new
-}
+// lib/groupStore.ts — server-only; callers authorize userId first
+export function list(userId: string): Promise<StopGroup[]>;
+export function save(userId: string, group: StopGroup): Promise<void>;
+export function remove(userId: string, id: string): Promise<void>;
 ```
 
 ```ts
@@ -272,12 +321,9 @@ renameGroup: (id: string, name: string) => Promise<void>;
 deleteGroup: (id: string) => Promise<void>;
 ```
 
-```text
-settings_schema addition — scripts/register-dashingarrivals.sh
-stop_groups: array, x-pii, default []
-  items: { id: string≤64, name: string≤40, created_at: number, updated_at: number,
-           stops: array of { id, code, name, lat, lon, direction } }   (same item shape as favorite_stops)
-```
+Groups do not extend the Substratal settings schema or `AccountSettings`. The
+future `useAccount` actions above call `/api/account/groups` and display its error
+message, including `group_storage_full`.
 
 **URL state on `/`:** `?board=1_1040,1_578` (any visitor) and `?group=<id>` (signed in:
 loads the group onto the board). The secondary page is `/groups/<id>`.
@@ -300,11 +346,12 @@ loads the group onto the board). The secondary page is `/groups/<id>`.
 | `app/groups/[id]/page.tsx` + `components/GroupArrivalsView.tsx` | New secondary page |
 | `app/api/arrivals/route.ts` | New batch endpoint |
 | `lib/stopGroups.ts` | New: types and sanitizers |
+| `lib/groupStore.ts`, `app/api/account/groups/route.ts` | Redis storage adapter and authenticated group API (§5.4) |
 | `lib/accountSettings.ts`, `lib/account.ts`, `lib/store.ts`, `lib/types.ts`, `lib/oba.ts` | As in §5 and §7 |
 | `scripts/build-route-shapes.mjs`, `public/data/route-shapes.json` | New static geometry |
-| `scripts/register-dashingarrivals.sh` | `stop_groups` schema + description text |
+| `scripts/register-dashingarrivals.sh`, `app/api/substratal/webhook/route.ts` | Subscribe to deletion and clean up Redis groups on deletion/revocation |
 | `lib/analyticsClient.ts` | Events: `routes_toggle`, `route_pick`, `board_add`, `group_save`, `group_open`, `group_page_open` |
-| `DEPLOYMENT.md`, `README.md` | The new script, settings key, re-run step, and page |
+| `DEPLOYMENT.md`, `README.md` | The new script, durable Redis, webhook subscription, and page |
 
 ## 9. Phases (one PR each; the site keeps working after every one)
 
@@ -314,9 +361,9 @@ loads the group onto the board). The secondary page is `/groups/<id>`.
    clicks feeding `useSelectedRoute`, the chooser, dimming, filters respected.
 3. **Board:** the tabbed panel, Add to board, `?board=`, `/api/arrivals`, the combined
    arrivals view, board markers.
-4. **Groups:** confirm Substratal's size limit, then the schema (**you re-run the register
-   script**), sanitizers, account actions, the dialog, the Saved menu section,
-   `?group=`.
+4. **Groups:** use the storage adapter/API and sanitizers from #20; configure durable
+   Redis and deletion/revocation webhooks (§5.4), then account actions, the dialog,
+   the Saved menu section, `?group=`.
 5. **Arrivals page:** `/groups/[id]`.
 6. **Polish:** mobile bottom sheet with tabs, keyboard and screen-reader pass, analytics,
    docs.
@@ -330,15 +377,15 @@ loads the group onto the board). The secondary page is `/groups/<id>`.
 - **Drawing cost on phones** with vehicles and ~330 lines at once. If needed, hide minor
   routes below zoom 10 or split the geometry per agency. Pre-built vector tiles are the
   fallback.
-- **Unlimited groups vs Substratal's size limit for settings** (§5.4). This is the main
-  unknown.
+- **Group storage capacity and deletion delivery** (§5.4). Redis avoids Substratal's
+  unverified settings ceiling; deployed Redis limits and webhook delivery need checking.
 - **Theme swap** wipes sources. The new layers must be re-added in `installLayers` and
   re-filled from refs, as the route overlay is today.
 - **Click conflicts** downtown. The click order plus the chooser handle it. Test on touch.
 
 **Tests (vitest)**
 - `sanitizeGroups`: stop cap, name trim and length, dedupe, a large list kept whole.
-- Substratal round trip for `stop_groups`.
+- Group-store round trip, storage-full errors, account isolation and deletion cleanup.
 - Arrival mode mapping across agencies, Link and ferry.
 - `/api/arrivals`: 0, 1, 5 and 6 ids, a bad id, one stop failing.
 - `BoardState.add`: duplicate and full.
@@ -362,13 +409,14 @@ loads the group onto the board). The secondary page is `/groups/<id>`.
 - Clicking a stop opens arrivals straight away, as it does today.
 - Group page: only the owner, signed in.
 - Board and group page layout: one merged timeline across stops.
+- Groups live in durable Redis, behind `lib/groupStore.ts`, not Substratal settings
+  (#20; §5.4 records the evidence, limits, and remaining operational checks).
 
 **Still open (defaults apply until answered)**
 1. **How far ahead to show arrivals:** 60 min _(default)_, 90, or OBA's default 35?
    Tracked in #16; Phase 1 does this.
-2. **Where groups live** if Substratal's settings limit is small: per-group settings keys
-   _(default)_, or the site's Redis keyed by account id? Tracked in #20, which blocks
-   Phase 4.
+2. **Substratal's exact settings ceiling:** operational follow-up in §5.4; no longer
+   a prerequisite for implementing groups because their storage is independent.
 3. **☆ saved stops (cap 20) vs groups:** keep both _(default)_, or retire ☆ stops in favor
    of groups? The default needs no work, so there's no issue.
 4. **Ferries:** WSF terminal sailings aren't in the agencies list today (WSF is OBA
