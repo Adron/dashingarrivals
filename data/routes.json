@@ -49,7 +49,7 @@
     },
     "100011": {
       "shortName": "111",
-      "longName": "Lake Kathleen - Downtown Seattle",
+      "longName": "Lake Kathleen - South Bellevue Station",
       "type": 3,
       "color": "FDB71A"
     },
@@ -167,12 +167,6 @@
       "type": 3,
       "color": "FDB71A"
     },
-    "100068": {
-      "shortName": "177",
-      "longName": "Federal Way S 320th P&R - Downtown Seattle",
-      "type": 3,
-      "color": "FDB71A"
-    },
     "100072": {
       "shortName": "181",
       "longName": "Twin Lakes P&R - Auburn Station - Green River Coll",
@@ -181,7 +175,7 @@
     },
     "100073": {
       "shortName": "182",
-      "longName": "Northeast Tacoma - Federal Way",
+      "longName": "Northeast Tacoma - Federal Way Downtown Station",
       "type": 3,
       "color": "FDB71A"
     },
@@ -197,21 +191,9 @@
       "type": 3,
       "color": "FDB71A"
     },
-    "100099": {
-      "shortName": "208",
-      "longName": "North Bend - Issaquah Transit Center",
-      "type": 3,
-      "color": "FDB71A"
-    },
     "100101": {
       "shortName": "21",
       "longName": "Arbor Heights-Westwood Village-Downtown Seattle",
-      "type": 3,
-      "color": "FDB71A"
-    },
-    "100104": {
-      "shortName": "212",
-      "longName": "Eastgate P&R - Downtown Seattle",
       "type": 3,
       "color": "FDB71A"
     },
@@ -247,19 +229,13 @@
     },
     "100160": {
       "shortName": "269",
-      "longName": "Issaquah Transit Center - Marymoor Village Station",
+      "longName": "Mercer Island Station - Marymoor Village Station",
       "type": 3,
       "color": "FDB71A"
     },
     "100161": {
       "shortName": "27",
       "longName": "Colman Park - Downtown Seattle",
-      "type": 3,
-      "color": "FDB71A"
-    },
-    "100162": {
-      "shortName": "271",
-      "longName": "Issaquah - University District",
       "type": 3,
       "color": "FDB71A"
     },
@@ -301,7 +277,7 @@
     },
     "100196": {
       "shortName": "331",
-      "longName": "Shoreline Comm Coll-Aurora Village TC-Kenmore P&R",
+      "longName": "Shoreline CC-Aurora Vill TC-Kenmore P&R-UW Bothell",
       "type": 3,
       "color": "FDB71A"
     },
@@ -326,12 +302,6 @@
     "100210": {
       "shortName": "36",
       "longName": "Othello Station - Beacon Hill - Downtown Seattle",
-      "type": 3,
-      "color": "FDB71A"
-    },
-    "100214": {
-      "shortName": "372",
-      "longName": "UW/Cascadia College - University District",
       "type": 3,
       "color": "FDB71A"
     },
@@ -454,14 +424,9 @@
       "type": 3,
       "color": "FDB71A"
     },
-    "100290": {
-      "shortName": "901",
-      "longName": "Mirror Lake - Federal Way",
-      "type": 3
-    },
     "100292": {
       "shortName": "903",
-      "longName": "Twin Lakes - Federal Way",
+      "longName": "Twin Lakes - Federal Way Downtown Station",
       "type": 3
     },
     "100297": {
@@ -524,7 +489,7 @@
     },
     "100459": {
       "shortName": "218",
-      "longName": "Issaquah Highlands - Downtown Seattle",
+      "longName": "Issaquah Highlands - Eastgate - Mercer Island",
       "type": 3,
       "color": "FDB71A"
     },
@@ -553,7 +518,7 @@
     },
     "100495": {
       "shortName": "193",
-      "longName": "Federal Way S 320th P&R-Federal Way -First Hill",
+      "longName": "Federal Way Downtown Station - First Hill",
       "type": 3,
       "color": "FDB71A"
     },
@@ -632,7 +597,7 @@
     },
     "102634": {
       "shortName": "630",
-      "longName": "So Mercer Island - First Hill - Downtown Seattle",
+      "longName": "South Mercer Island - First Hill",
       "type": 3
     },
     "102636": {
@@ -640,22 +605,10 @@
       "longName": "Gregory Heights - Burien Transit Center",
       "type": 3
     },
-    "102646": {
-      "shortName": "Trailhead Direct Issaquah Alps",
-      "longName": "Mount Baker TC - Issaquah Alps",
-      "type": 3,
-      "color": "F7B6D2"
-    },
     "102647": {
       "shortName": "635",
       "longName": "Des Moines Marina District - Angle Lake Station",
       "type": 3
-    },
-    "102650": {
-      "shortName": "Trailhead Direct Mt. Si",
-      "longName": "Capitol Hill - Mt. Si",
-      "type": 3,
-      "color": "8C6D31"
     },
     "102652": {
       "shortName": "204",
@@ -704,18 +657,6 @@
     "102705": {
       "shortName": "230",
       "longName": "North Creek - Bothell - Juanita - Kirkland TC",
-      "type": 3,
-      "color": "FDB71A"
-    },
-    "102715": {
-      "shortName": "162",
-      "longName": "Lake Meridian P&R - Downtown Seattle",
-      "type": 3,
-      "color": "FDB71A"
-    },
-    "102717": {
-      "shortName": "165",
-      "longName": "Green River College - Kent - Des Moines - Burien",
       "type": 3,
       "color": "FDB71A"
     },
@@ -810,14 +751,9 @@
     },
     "102757": {
       "shortName": "187",
-      "longName": "Federal Way - Twin Lakes",
+      "longName": "Federal Way Downtown Station - Twin Lakes",
       "type": 3,
       "color": "FDB71A"
-    },
-    "102763": {
-      "shortName": "Waterfront Shuttle",
-      "longName": "Seattle Center - Downtown Seattle - Pioneer Square",
-      "type": 3
     },
     "102764": {
       "shortName": "220",
@@ -847,47 +783,42 @@
       "longName": "Mercer Island - North Bend",
       "type": 3,
       "color": "FDB71A"
-    },
-    "102770": {
-      "shortName": "Golden Gardens Direct",
-      "longName": "Ballard - Golden Gardens",
-      "type": 3
     }
   },
   "ST": {
+    "97": {
+      "shortName": "1/2 Line Shuttle",
+      "longName": "Link Shuttle Bus",
+      "type": 3,
+      "color": "FFB819"
+    },
     "510": {
       "shortName": "510",
-      "longName": "Everett - Seattle",
+      "longName": "Everett Station - Seattle",
       "type": 3,
       "color": "2B376E"
     },
     "512": {
       "shortName": "512",
-      "longName": "Everett - Northgate Station",
+      "longName": "Everett Station - Lynnwood City Center Station",
       "type": 3,
       "color": "2B376E"
     },
     "513": {
       "shortName": "513",
-      "longName": "Seaway Transit Ctr - Northgate Station",
-      "type": 3,
-      "color": "2B376E"
-    },
-    "515": {
-      "shortName": "515",
-      "longName": "Lynnwood City Center Station - Seattle",
+      "longName": "Lynnwood City Center Station - Seaway TC",
       "type": 3,
       "color": "2B376E"
     },
     "532": {
       "shortName": "532",
-      "longName": "Everett - Bellevue",
+      "longName": "Everett Station - Bellevue",
       "type": 3,
       "color": "2B376E"
     },
     "535": {
       "shortName": "535",
-      "longName": "Lynnwood - Bellevue",
+      "longName": "Lynnwood City Center Station - Bellevue",
       "type": 3,
       "color": "2B376E"
     },
@@ -899,7 +830,7 @@
     },
     "574": {
       "shortName": "574",
-      "longName": "Lakewood - SeaTac",
+      "longName": "Lakewood - Federal Way",
       "type": 3,
       "color": "2b376e"
     },
@@ -912,18 +843,6 @@
     "578": {
       "shortName": "578",
       "longName": "Puyallup - Seattle",
-      "type": 3,
-      "color": "2b376e"
-    },
-    "580": {
-      "shortName": "580",
-      "longName": "Puyallup / Lakewood",
-      "type": 3,
-      "color": "2b376e"
-    },
-    "586": {
-      "shortName": "586",
-      "longName": "Tacoma - U. District",
       "type": 3,
       "color": "2b376e"
     },
@@ -957,9 +876,15 @@
       "type": 3,
       "color": "2b376e"
     },
+    "597": {
+      "shortName": "597",
+      "longName": "Night Bus Lakewood - Seattle",
+      "type": 3,
+      "color": "2b376e"
+    },
     "100232": {
       "shortName": "522",
-      "longName": "Woodinville - Seattle",
+      "longName": "Woodinville - Shoreline South Station",
       "type": 3,
       "color": "2B376E"
     },
@@ -969,21 +894,9 @@
       "type": 3,
       "color": "2B376E"
     },
-    "100239": {
-      "shortName": "550",
-      "longName": "Bellevue - Seattle",
-      "type": 3,
-      "color": "2B376E"
-    },
-    "100240": {
-      "shortName": "554",
-      "longName": "Issaquah - Seattle",
-      "type": 3,
-      "color": "2B376E"
-    },
     "100451": {
       "shortName": "556",
-      "longName": "Issaquah - Northgate",
+      "longName": "Issaquah - Downtown Bellevue",
       "type": 3,
       "color": "2B376E"
     },
@@ -1002,12 +915,6 @@
     "102734": {
       "shortName": "566",
       "longName": "Auburn - Redmond",
-      "type": 3,
-      "color": "2B376E"
-    },
-    "102758": {
-      "shortName": "570",
-      "longName": "Seattle - SeaTac Airport",
       "type": 3,
       "color": "2B376E"
     },
@@ -1052,12 +959,6 @@
       "longName": "Tacoma Dome - St Joseph",
       "type": 0,
       "color": "F38B00"
-    },
-    "TLINE_S": {
-      "shortName": "Shuttle",
-      "longName": "T Line Replacement Shuttle Bus",
-      "type": 3,
-      "color": "DA7C00"
     }
   },
   "CT": {
@@ -1087,7 +988,7 @@
     },
     "109": {
       "shortName": "109",
-      "longName": "Ash Way P&R - Lake Stevens TC",
+      "longName": "Ash Way P&R - Lake Stevens P&R",
       "type": 3,
       "color": "0070C0"
     },
@@ -1141,7 +1042,7 @@
     },
     "166": {
       "shortName": "166",
-      "longName": "Edmonds Station - Silver Firs",
+      "longName": "Edmonds Station - Cathcart P&R",
       "type": 3,
       "color": "0070C0"
     },
@@ -1159,7 +1060,7 @@
     },
     "209": {
       "shortName": "209",
-      "longName": "Smokey Point TC - Lake Stevens TC",
+      "longName": "Smokey Point TC - Lake Stevens P&R",
       "type": 3,
       "color": "0070C0"
     },
@@ -1225,13 +1126,13 @@
     },
     "901": {
       "shortName": "901",
-      "longName": "Silver Firs - Lynnwood City Center Station",
+      "longName": "Cathcart P&R - Lynnwood City Center Station",
       "type": 3,
       "color": "0070C0"
     },
     "903": {
       "shortName": "903",
-      "longName": "Lake Stevens TC - Lynnwood City Center Station",
+      "longName": "Lake Stevens P&R - Lynnwood City Center Station",
       "type": 3,
       "color": "0070C0"
     },
@@ -1375,12 +1276,6 @@
       "type": 3,
       "color": "6cb33f"
     },
-    "101": {
-      "shortName": "101",
-      "longName": "Gig Harbor Waterfront Connector",
-      "type": 3,
-      "color": "ffffff"
-    },
     "202": {
       "shortName": "202",
       "longName": "S 72nd St",
@@ -1402,12 +1297,6 @@
     "214": {
       "shortName": "214",
       "longName": "Washington",
-      "type": 3,
-      "color": "6cb33f"
-    },
-    "333": {
-      "shortName": "333",
-      "longName": "Fan Zone Express",
       "type": 3,
       "color": "6cb33f"
     },
@@ -1447,9 +1336,21 @@
       "type": 3,
       "color": "6cb33f"
     },
+    "532": {
+      "shortName": "532",
+      "longName": "Lakewood Station / Wa State Fair",
+      "type": 3,
+      "color": "6cb33f"
+    },
+    "533": {
+      "shortName": "533",
+      "longName": "S Hill / Wa State Fair",
+      "type": 3,
+      "color": "6cb33f"
+    },
     "STCL": {
       "shortName": "STCL",
-      "longName": "Stream TDS / Spanaway TC",
+      "longName": "Stream Commerce / Spanaway TC",
       "type": 3,
       "color": "6cb33f"
     }
@@ -1673,13 +1574,13 @@
     },
     "393": {
       "shortName": "393",
-      "longName": "Manzanita",
+      "longName": "Manzanita/Bloedel",
       "type": 3,
       "color": "008080"
     },
     "394": {
       "shortName": "394",
-      "longName": "Agate Point",
+      "longName": "Ferncliff/Valley",
       "type": 3,
       "color": "448038"
     },
@@ -1923,15 +1824,33 @@
       "type": 3,
       "color": "2FC72A"
     },
+    "802": {
+      "shortName": "802",
+      "longName": "Purdy Ride",
+      "type": 3,
+      "color": "2FC72A"
+    },
     "803": {
       "shortName": "803",
       "longName": "Kingston Ride",
       "type": 3,
       "color": "2FC72A"
     },
+    "804": {
+      "shortName": "804",
+      "longName": "Kingston Loop",
+      "type": 3,
+      "color": "2FC72A"
+    },
     "807": {
       "shortName": "807",
       "longName": "Sunday On-Demand",
+      "type": 3,
+      "color": "2FC72A"
+    },
+    "809": {
+      "shortName": "809",
+      "longName": "SK Express",
       "type": 3,
       "color": "2FC72A"
     },
@@ -2090,7 +2009,7 @@
       "color": "E27D1F"
     },
     "41": {
-      "shortName": "41",
+      "shortName": "NL",
       "longName": "Nightline",
       "type": 3,
       "color": "000000"
@@ -2177,13 +2096,13 @@
       "shortName": "600",
       "longName": "Lakewood Commuter",
       "type": 3,
-      "color": "66A9D8"
+      "color": "5F259F"
     },
     "610": {
       "shortName": "610",
       "longName": "Lacey Connector",
       "type": 3,
-      "color": "66A9D8"
+      "color": "5F259F"
     }
   }
 }

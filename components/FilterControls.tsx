@@ -1,8 +1,10 @@
 "use client";
 
 // Floating panel to toggle vehicle types and agencies on the map, doubling as the
-// legend: color = agency, shape = vehicle type.
+// legend: color = agency, shape = vehicle type. Also turns on the all-routes
+// layer, with a route search while it's on.
 
+import RouteSearch from "@/components/RouteSearch";
 import { agencyColor } from "@/lib/agencyColors";
 import { FILTERABLE_AGENCIES, useFilters, VEHICLE_TYPES } from "@/lib/store";
 import { VEHICLE_ICON_PATHS } from "@/lib/vehicleIcons";
@@ -27,7 +29,8 @@ function TypeGlyph({ type }: { type: VehicleType }) {
 }
 
 export default function FilterControls() {
-  const { typeVisible, agencyVisible, setType, setAgency } = useFilters();
+  const { typeVisible, agencyVisible, routesVisible, setType, setAgency, setRoutesVisible } =
+    useFilters();
 
   return (
     <div className="absolute bottom-4 left-4 z-10 w-52 rounded-xl bg-white/90 p-3 text-sm shadow-lg backdrop-blur dark:bg-zinc-900/90 dark:text-zinc-100">
@@ -46,7 +49,27 @@ export default function FilterControls() {
             {TYPE_LABELS[t]}
           </label>
         ))}
+        <label className="flex cursor-pointer items-center gap-2">
+          <input
+            type="checkbox"
+            checked={routesVisible}
+            onChange={(e) => setRoutesVisible(e.target.checked)}
+            data-analytics="filter:routes"
+            className="accent-blue-600"
+          />
+          <svg viewBox="0 0 16 16" className="h-4 w-4 shrink-0 text-zinc-700 dark:text-zinc-200" aria-hidden>
+            <path
+              d="M2 13c3-1 3-5 6-6s4-4 6-5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+            />
+          </svg>
+          All routes
+        </label>
       </div>
+      {routesVisible && <RouteSearch />}
 
       <div className="mt-3 mb-1 border-t border-zinc-200 pt-2 font-semibold dark:border-zinc-700">
         Agencies

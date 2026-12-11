@@ -31,6 +31,10 @@ Built with **Next.js (App Router) + MapLibre GL**, deployed on **Vercel**.
 - **Client:** A MapLibre map (`components/MapView.tsx`) polls `/api/vehicles` every
   ~5s and eases each vehicle from its previous position to the new one on a
   `requestAnimationFrame` loop, so markers glide instead of jumping.
+- **All routes:** the **All routes** toggle draws every route under the vehicles,
+  using geometry built ahead of time into `public/data/route-shapes.json` (see
+  Scripts). Clicking a line, or picking a route from the search, opens it like
+  "Show route" on a vehicle popup.
 
 ## Getting started
 
@@ -53,6 +57,8 @@ then set `OBA_API_KEY` in your environment.
 | `npm test` | Vitest unit tests (protobuf decode + normalize) |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run lint` | ESLint |
+| `npm run routes:build` | Rebuild `data/routes.json` (route names, types, colors) from OneBusAway |
+| `npm run routes:shapes` | Rebuild `public/data/route-shapes.json` (all route geometry) after `routes:build`; set `OBA_API_KEY` for a faster run |
 
 ## Configuration
 
