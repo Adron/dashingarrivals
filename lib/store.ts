@@ -2,6 +2,7 @@
 
 import { create } from "zustand";
 import { ENABLED_AGENCIES } from "@/lib/agencies";
+import { MAX_BOARD_STOPS, type BoardStop } from "@/lib/board";
 import type { Stop, VehicleType } from "@/lib/types";
 
 // Agencies that can appear on the map (enabled feeds + mock ferries).
@@ -33,6 +34,23 @@ export const useFilters = create<FiltersState>((set) => ({
   setRoutesVisible: (visible) => set({ routesVisible: visible }),
 }));
 
+/** The right-side panel (bottom sheet on mobile): a stop's arrivals, or the board. */
+export type PanelTab = "stop" | "board";
+
+interface PanelState {
+  open: boolean;
+  tab: PanelTab;
+  show: (tab: PanelTab) => void;
+  close: () => void;
+}
+
+export const usePanel = create<PanelState>((set) => ({
+  open: false,
+  tab: "stop",
+  show: (tab) => set({ open: true, tab }),
+  close: () => set({ open: false }),
+}));
+
 interface SelectedStopState {
   selectedStop: Stop | null;
   setSelectedStop: (stop: Stop | null) => void;
@@ -40,7 +58,36 @@ interface SelectedStopState {
 
 export const useSelectedStop = create<SelectedStopState>((set) => ({
   selectedStop: null,
-  setSelectedStop: (stop) => set({ selectedStop: stop }),
+  // Selecting a stop opens its arrivals in the panel.
+  setSelectedStop: (stop) => {
+    set({ selectedStop: stop });
+    if (stop) usePanel.getState().show("stop");
+  },
+}));
+
+export type BoardAddResult = "added" | "duplicate" | "full";
+
+/** The board: up to MAX_BOARD_STOPS stops, kept in the URL by useBoardUrl. */
+interface BoardState {
+  stops: BoardStop[];
+  add: (stop: BoardStop) => BoardAddResult;
+  remove: (stopId: string) => void;
+  load: (stops: BoardStop[]) => void;
+  clear: () => void;
+}
+
+export const useBoard = create<BoardState>((set, get) => ({
+  stops: [],
+  add: (stop) => {
+    const { stops } = get();
+    if (stops.some((s) => s.id === stop.id)) return "duplicate";
+    if (stops.length >= MAX_BOARD_STOPS) return "full";
+    set({ stops: [...stops, stop] });
+    return "added";
+  },
+  remove: (stopId) => set((s) => ({ stops: s.stops.filter((x) => x.id !== stopId) })),
+  load: (stops) => set({ stops: stops.slice(0, MAX_BOARD_STOPS) }),
+  clear: () => set({ stops: [] }),
 }));
 
 /** A route selected from a vehicle popup, whose shape overlays the map. */
