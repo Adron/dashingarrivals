@@ -135,7 +135,7 @@ APP=$(jq -n --arg owner "$ME" --arg site "$SITE" '{
 }')
 
 step "Register $APP_ID"
-call POST /applications "$(jq '. + {slug: "dashingarrivals"}' <<<"$APP")"
+call POST /applications "$(jq '. + {slug: "dashing-arrivals"}' <<<"$APP")"
 if [[ "$STATUS" == 201 ]]; then
   echo "created $(jq -r .id <<<"$BODY")"
 elif [[ "$STATUS" == 409 && $(jq -r '.error.code // .code // empty' <<<"$BODY") == slug_taken ]]; then

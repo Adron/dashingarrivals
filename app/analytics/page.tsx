@@ -50,7 +50,8 @@ export default function AnalyticsPage() {
   }, []);
 
   return (
-    <main className="min-h-dvh w-full bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
+    // body is overflow:hidden for the full-screen map, so this page scrolls itself.
+    <main className="h-dvh w-full overflow-y-auto bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
       <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8">
         <Header stats={stats} error={error} />
 
