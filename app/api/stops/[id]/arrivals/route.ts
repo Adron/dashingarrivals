@@ -1,7 +1,8 @@
-// GET /api/stops/[id]/arrivals — real-time arrivals for a stop (e.g. id "1_1040").
+// GET /api/stops/[id]/arrivals — real-time arrivals for a stop (e.g. id "1_1040"),
+// through the per-stop cache shared with the board (lib/arrivalsCache.ts).
 
 import { NextResponse } from "next/server";
-import { fetchArrivals } from "@/lib/oba";
+import { getStopArrivals } from "@/lib/arrivalsCache";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,7 +13,7 @@ export async function GET(
 ) {
   const { id } = await params;
   try {
-    const data = await fetchArrivals(id);
+    const data = await getStopArrivals(id);
     return NextResponse.json(data, {
       headers: { "Cache-Control": "public, s-maxage=10, stale-while-revalidate=20" },
     });

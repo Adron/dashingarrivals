@@ -207,3 +207,21 @@ body {
 .dark .va-route-choice-long {
   color: #a1a1aa;
 }
+
+/* Numbered pins for the stops on the board (components/map/boardMarkers.ts).
+   No transform here: MapLibre positions markers with one. */
+.va-board-pin {
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  background: #2563eb;
+  border: 2px solid #ffffff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.45);
+  color: #ffffff;
+  font: 700 11px/1 system-ui, sans-serif;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+}

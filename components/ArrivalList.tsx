@@ -1,10 +1,11 @@
 "use client";
 
-// Upcoming arrivals grouped by mode (trains, buses, ferries), each row showing
-// the countdown and whether it's a real-time prediction or the schedule.
+// Upcoming arrivals, each row showing the countdown and whether it's a
+// real-time prediction or the schedule: grouped by mode (trains, buses,
+// ferries) for one stop, or as one timeline labeled by stop for the board.
 
 import { formatArrival, formatDeviation } from "@/lib/time";
-import type { Arrival, VehicleType } from "@/lib/types";
+import type { Arrival, TimelineArrival, VehicleType } from "@/lib/types";
 
 const MODE_ORDER: VehicleType[] = ["train", "bus", "ferry"];
 const MODE_LABEL: Record<VehicleType, string> = { train: "Trains", bus: "Buses", ferry: "Ferries" };
@@ -36,12 +37,38 @@ export default function ArrivalList({ arrivals, now }: { arrivals: Arrival[]; no
   );
 }
 
-function ArrivalRow({ arrival: a, now }: { arrival: Arrival; now: number }) {
+/** Every arrival across the board's stops, in time order, each labeled with its stop. */
+export function ArrivalTimeline({ arrivals, now }: { arrivals: TimelineArrival[]; now: number }) {
+  return (
+    <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
+      {arrivals.map((a, i) => (
+        <ArrivalRow
+          key={`${a.stopId}-${a.routeShortName}-${a.arrivalTime}-${i}`}
+          arrival={a}
+          now={now}
+          stop={a}
+        />
+      ))}
+    </ul>
+  );
+}
+
+function ArrivalRow({
+  arrival: a,
+  now,
+  stop,
+}: {
+  arrival: Arrival;
+  now: number;
+  /** Set on the board's timeline: which stop this arrival is at. */
+  stop?: Pick<TimelineArrival, "stopIndex" | "stopLabel">;
+}) {
   const label = formatArrival(a.arrivalTime, now);
   const due = label === "Due";
-  const detail = a.predicted
+  const status = a.predicted
     ? `Live${a.deviationMs === undefined ? "" : ` · ${formatDeviation(a.deviationMs)}`}`
     : "Scheduled";
+  const detail = stop ? `${stop.stopLabel} · ${status}` : status;
 
   return (
     <li className="flex items-center gap-3 px-2 py-2.5">
@@ -50,7 +77,17 @@ function ArrivalRow({ arrival: a, now }: { arrival: Arrival; now: number }) {
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm">{a.headsign}</span>
-        <span className="block text-[11px] text-zinc-500 dark:text-zinc-400">{detail}</span>
+        <span className="flex items-center gap-1 text-[11px] text-zinc-500 dark:text-zinc-400">
+          {stop && (
+            <span
+              className="inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full bg-blue-600 text-[9px] font-bold text-white"
+              aria-label={`Stop ${stop.stopIndex}`}
+            >
+              {stop.stopIndex}
+            </span>
+          )}
+          <span className="truncate">{detail}</span>
+        </span>
       </span>
       <span
         className={`shrink-0 text-sm font-semibold tabular-nums ${

@@ -248,7 +248,6 @@ interface BoardState {
   groupId: string | null;
   add: (stop: FavoriteStop) => "added" | "duplicate" | "full";
   remove: (stopId: string) => void;
-  reorder: (from: number, to: number) => void;
   load: (stops: FavoriteStop[], groupId?: string | null) => void;
   clear: () => void;
 }
@@ -289,14 +288,13 @@ loads the group onto the board). The secondary page is `/groups/<id>`.
 | `components/MapView.tsx` | Add the all-routes source and layers and the board-marker layer in `installLayers`; click order (vehicle → stop → line); overlap chooser; dim lines while a route is selected. New layer code goes in `components/map/allRoutes.ts` and `components/map/boardMarkers.ts` (install and update functions taking the map), so MapView grows by wiring only. |
 | `components/FilterControls.tsx` | Routes toggle and route search |
 | `components/ArrivalsPanel.tsx` | Becomes the tabbed right panel: Stop (today's content + mode groups + Add to board) and Board |
-| `components/StopBoard.tsx` | New: Board tab (stops, remove/reorder, combined arrivals, Save / Save as new, Open arrivals page ↗) |
+| `components/StopBoard.tsx` | New: Board tab (stops, remove, combined arrivals; Phase 4 adds Save / Save as new and Open arrivals page ↗) |
 | `components/ArrivalList.tsx` | New: shared row list (live/sched, delay). Grouped by mode for the Stop tab; merged across stops with a stop label for the Board tab and `/groups/[id]` |
 | `lib/mergeArrivals.ts` | New: `mergeArrivals(BatchArrivals, stops)` → `TimelineArrival[]` (each arrival tagged with its stop), sorted, deduped |
 | `components/SaveGroupDialog.tsx` | New: name or rename a group |
 | `components/AccountControls.tsx` | Saved menu: Groups section (open, open the page ↗, rename, delete) |
 | `components/useBoardArrivals.ts` | New: batch polling, paused while hidden |
-| `components/useBoardUrl.ts` | New: syncs `?board=` / `?group=` with `useBoard` (inside `<Suspense>`) |
-| `app/page.tsx` | Wrap the URL-synced piece in `<Suspense>` |
+| `components/useBoardUrl.ts` | New: syncs `?board=` (and later `?group=`) with `useBoard`. It reads `window.location` in an effect rather than `useSearchParams`, so no `<Suspense>` boundary is needed. |
 | `app/groups/[id]/page.tsx` + `components/GroupArrivalsView.tsx` | New secondary page |
 | `app/api/arrivals/route.ts` | New batch endpoint |
 | `lib/stopGroups.ts` | New: types and sanitizers |
@@ -313,7 +311,9 @@ loads the group onto the board). The secondary page is `/groups/<id>`.
 2. **All-routes layer:** the build script + geometry, the Routes toggle and search, line
    clicks feeding `useSelectedRoute`, the chooser, dimming, filters respected.
 3. **Board:** the tabbed panel, Add to board, `?board=`, `/api/arrivals`, the combined
-   arrivals view, board markers.
+   arrivals view, board markers. **Done in the Phase 3 PR**, which also routes the
+   single-stop arrivals through the shared per-stop cache. Reordering board stops was
+   left out; remove and re-add instead.
 4. **Groups:** confirm Substratal's size limit, then the schema (**you re-run the register
    script**), sanitizers, account actions, the dialog, the Saved menu section,
    `?group=`.

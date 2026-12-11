@@ -3,10 +3,12 @@
 import dynamic from "next/dynamic";
 import AlertsBar from "@/components/AlertsBar";
 import ArrivalsPanel from "@/components/ArrivalsPanel";
+import BoardButton from "@/components/BoardButton";
 import FilterControls from "@/components/FilterControls";
 import RouteOverlayBar from "@/components/RouteOverlayBar";
 import TopBar from "@/components/TopBar";
 import { useAlerts } from "@/components/useAlerts";
+import { useBoardUrl } from "@/components/useBoardUrl";
 import { useVehicleStream } from "@/components/useVehicleStream";
 import { useThemeInit } from "@/lib/theme";
 
@@ -17,6 +19,7 @@ export default function Home() {
   useThemeInit();
   const { snapshot, error } = useVehicleStream();
   const alerts = useAlerts();
+  useBoardUrl();
 
   return (
     <main className="relative h-dvh w-screen overflow-hidden">
@@ -26,6 +29,7 @@ export default function Home() {
       <RouteOverlayBar />
       <FilterControls />
       <ArrivalsPanel alerts={alerts} />
+      <BoardButton />
     </main>
   );
 }

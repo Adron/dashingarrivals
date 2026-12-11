@@ -11,7 +11,7 @@ import { clientConfig } from "@/lib/clientConfig";
 import { AGENCY_COLORS, agencyColor } from "@/lib/agencyColors";
 import { resolveBearing } from "@/lib/geo";
 import { buildIconId, getVehicleIcon, ICON_PIXEL_RATIO, parseIconId } from "@/lib/vehicleIcons";
-import { useFilters, useMapFocus, useSelectedRoute, useSelectedStop } from "@/lib/store";
+import { useBoard, useFilters, useMapFocus, useSelectedRoute, useSelectedStop } from "@/lib/store";
 import { trackRouteOpen, trackVehicleClick } from "@/lib/analyticsClient";
 import { routeShapeKey, useRouteShapes } from "@/lib/routeShapes";
 import { useTheme } from "@/lib/theme";
@@ -24,6 +24,7 @@ import {
   setAllRoutesData,
   type AllRoutesState,
 } from "@/components/map/allRoutes";
+import { boardMarkers } from "@/components/map/boardMarkers";
 
 const SOURCE_ID = "vehicles";
 const LAYER_ID = "vehicles-symbol";
@@ -176,6 +177,7 @@ export default function MapView({ snapshot }: { snapshot: VehicleSnapshot | null
   );
   const selectedRoute = useSelectedRoute((s) => s.selectedRoute);
   const focus = useMapFocus((s) => s.focus);
+  const boardStops = useBoard((s) => s.stops);
 
   // All-routes layer: its geometry (kept for re-install after a style swap)
   // and its current visibility / filter / dimming / hover state.
@@ -806,6 +808,16 @@ export default function MapView({ snapshot }: { snapshot: VehicleSnapshot | null
     const map = mapRef.current;
     if (map) setAllRoutesData(map, shapes);
   }, [shapes]);
+
+  // Numbered pins for the board's stops; clicking one opens that stop.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || boardStops.length === 0) return;
+    const markers = boardMarkers(map, boardStops, (stop) =>
+      useSelectedStop.getState().setSelectedStop({ ...stop, routeIds: [] }),
+    );
+    return () => markers.forEach((m) => m.remove());
+  }, [boardStops]);
 
   // Fly to a place asked for from outside the map (e.g. a saved stop).
   useEffect(() => {

@@ -96,6 +96,25 @@ export function toArrival(a: ObaArrival): Arrival {
   };
 }
 
+/** One stop's details, or null if OneBusAway doesn't know it. */
+export async function fetchStop(stopId: string): Promise<Stop | null> {
+  const res = await fetch(obaUrl(`stop/${encodeURIComponent(stopId)}.json`), { cache: "no-store" });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const json = await res.json();
+  const s: ObaStop | undefined = json?.data?.entry;
+  if (!s?.id) return null;
+  return {
+    id: s.id,
+    code: s.code ?? "",
+    name: s.name ?? "",
+    lat: s.lat,
+    lon: s.lon,
+    direction: s.direction || undefined,
+    routeIds: s.routeIds ?? [],
+  };
+}
+
 /** Real-time arrivals/departures for a stop, soonest first. */
 export async function fetchArrivals(stopId: string): Promise<StopArrivals> {
   const path = `arrivals-and-departures-for-stop/${encodeURIComponent(stopId)}.json`;

@@ -116,3 +116,15 @@ export interface StopArrivals {
   stopCode?: string;
   arrivals: Arrival[];
 }
+
+/** GET /api/arrivals response, keyed by stop id; a stop that failed has { error }. */
+export type BatchArrivals = Record<string, StopArrivals | { error: string }>;
+
+/** A row in the board's merged timeline: an arrival plus the stop it's for. */
+export interface TimelineArrival extends Arrival {
+  stopId: string;
+  /** 1–5: the stop's position on the board, matching its numbered map pin. */
+  stopIndex: number;
+  /** "Pine St & 3rd Ave (#578)" */
+  stopLabel: string;
+}
