@@ -24,6 +24,7 @@ import {
   setAllRoutesData,
   type AllRoutesState,
 } from "@/components/map/allRoutes";
+import { RotateControl } from "@/components/map/rotateControl";
 
 const SOURCE_ID = "vehicles";
 const LAYER_ID = "vehicles-symbol";
@@ -221,7 +222,9 @@ export default function MapView({ snapshot }: { snapshot: VehicleSnapshot | null
       (window as unknown as { __map: maplibregl.Map }).__map = map;
       map.on("error", (e) => console.error("[maplibre]", e?.error?.message ?? e));
     }
-    map.addControl(new maplibregl.NavigationControl(), "top-right");
+    // Zoom +/−, then the rotate control (whose dial replaces the stock compass).
+    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+    map.addControl(new RotateControl(), "top-right");
     map.addControl(new maplibregl.GeolocateControl({ trackUserLocation: false }), "top-right");
 
     // A flex/dynamic container can settle its size just after the map is created,

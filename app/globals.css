@@ -207,3 +207,19 @@ body {
 .dark .va-route-choice-long {
   color: #a1a1aa;
 }
+
+/* Map rotate control (components/map/rotateControl.ts): ↺ / dial / ↻ stacked
+   like the stock MapLibre buttons. */
+.va-rotate-ctrl button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #333;
+}
+.va-rotate-ctrl .va-rotate-dial {
+  cursor: grab;
+  touch-action: none;
+}
+.va-rotate-ctrl .va-rotate-dial:active {
+  cursor: grabbing;
+}
