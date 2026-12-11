@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "routes:build": "node scripts/build-routes.mjs"
+    "routes:build": "node scripts/build-routes.mjs",
+    "routes:shapes": "node scripts/build-route-shapes.mjs"
   },
   "dependencies": {
     "@upstash/redis": "^1.38.3",

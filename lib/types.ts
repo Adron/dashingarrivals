@@ -42,6 +42,19 @@ export interface VehicleSnapshot {
   sources: SourceStatus[];
 }
 
+/** One route in the all-routes layer (a feature's properties in route-shapes.json). */
+export interface RouteSummary {
+  /** Agency code, e.g. "KCM". */
+  agency: string;
+  /** GTFS-RT route id, unprefixed (as SelectedRoute uses), e.g. "100001". */
+  routeId: string;
+  shortName: string;
+  longName?: string;
+  mode: VehicleType;
+  /** Route color, else the agency color, e.g. "#FDB71A". */
+  color: string;
+}
+
 /** A transit stop (from OneBusAway stops-for-location). */
 export interface Stop {
   /** OBA stop id, e.g. "1_1040". */

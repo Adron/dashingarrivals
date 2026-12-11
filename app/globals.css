@@ -149,3 +149,61 @@ body {
 .dark .maplibregl-popup-anchor-right .maplibregl-popup-tip {
   border-left-color: #18181b;
 }
+
+/* All-routes layer: hover label and the chooser for overlapping routes. */
+.va-route-tip .maplibregl-popup-content {
+  padding: 4px 8px;
+  font-size: 12px;
+  pointer-events: none;
+}
+.va-route-tip .maplibregl-popup-tip {
+  display: none;
+}
+.va-route-tip-more {
+  color: #64748b;
+}
+.va-route-choices-title {
+  text-transform: none;
+}
+.va-route-choices {
+  display: grid;
+  gap: 1px;
+  margin-top: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+.va-route-choice {
+  font: inherit;
+  color: inherit;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  max-width: 260px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.va-route-choice:hover,
+.va-route-choice:focus-visible {
+  background: #f1f5f9;
+}
+.dark .va-route-choice:hover,
+.dark .va-route-choice:focus-visible {
+  background: #27272a;
+}
+.va-route-choice-long {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: #64748b;
+  font-size: 12px;
+}
+.dark .va-route-tip-more,
+.dark .va-route-choice-long {
+  color: #a1a1aa;
+}

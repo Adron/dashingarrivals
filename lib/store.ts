@@ -15,17 +15,22 @@ export const VEHICLE_TYPES: VehicleType[] = ["bus", "train", "ferry"];
 interface FiltersState {
   typeVisible: Record<VehicleType, boolean>;
   agencyVisible: Record<string, boolean>;
+  /** The all-routes layer; off until someone turns it on. */
+  routesVisible: boolean;
   setType: (type: VehicleType, visible: boolean) => void;
   setAgency: (code: string, visible: boolean) => void;
+  setRoutesVisible: (visible: boolean) => void;
 }
 
 export const useFilters = create<FiltersState>((set) => ({
   typeVisible: { bus: true, train: true, ferry: true },
   agencyVisible: Object.fromEntries(FILTERABLE_AGENCIES.map((a) => [a.code, true])),
+  routesVisible: false,
   setType: (type, visible) =>
     set((s) => ({ typeVisible: { ...s.typeVisible, [type]: visible } })),
   setAgency: (code, visible) =>
     set((s) => ({ agencyVisible: { ...s.agencyVisible, [code]: visible } })),
+  setRoutesVisible: (visible) => set({ routesVisible: visible }),
 }));
 
 interface SelectedStopState {

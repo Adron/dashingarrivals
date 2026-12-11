@@ -13,8 +13,17 @@ import { resolveBearing } from "@/lib/geo";
 import { buildIconId, getVehicleIcon, ICON_PIXEL_RATIO, parseIconId } from "@/lib/vehicleIcons";
 import { useFilters, useMapFocus, useSelectedRoute, useSelectedStop } from "@/lib/store";
 import { trackRouteOpen, trackVehicleClick } from "@/lib/analyticsClient";
+import { routeShapeKey, useRouteShapes } from "@/lib/routeShapes";
 import { useTheme } from "@/lib/theme";
-import type { Stop, Vehicle, VehicleSnapshot, VehicleType } from "@/lib/types";
+import type { RouteSummary, Stop, Vehicle, VehicleSnapshot, VehicleType } from "@/lib/types";
+import {
+  ALL_ROUTES_HIT_LAYER,
+  applyAllRoutes,
+  installAllRoutes,
+  routesAt,
+  setAllRoutesData,
+  type AllRoutesState,
+} from "@/components/map/allRoutes";
 
 const SOURCE_ID = "vehicles";
 const LAYER_ID = "vehicles-symbol";
@@ -61,6 +70,38 @@ function esc(s: string): string {
 
 function detailRow(label: string, value: string): string {
   return `<div class="va-popup-row"><dt>${label}</dt><dd>${value}</dd></div>`;
+}
+
+/** A route color safe to put in a style attribute. */
+function safeColor(c: string): string {
+  return /^#[0-9a-f]{3,8}$/i.test(c) ? c : "#4b5563";
+}
+
+/** Hover label for the route(s) under the pointer on the all-routes layer. */
+function routeTipHTML(routes: RouteSummary[]): string {
+  const [r] = routes;
+  const more = routes.length > 1 ? ` <span class="va-route-tip-more">+${routes.length - 1} more</span>` : "";
+  const long = r.longName ? ` · ${esc(r.longName)}` : "";
+  return `<b>Route ${esc(r.shortName)}</b>${long}${more}`;
+}
+
+/** Popup listing the overlapping routes under a click, to pick one. */
+function routeChooserHTML(routes: RouteSummary[]): string {
+  const buttons = routes
+    .map(
+      (r, i) => `
+        <button type="button" class="va-route-choice" data-route="${i}">
+          <span class="va-popup-dot" style="background:${safeColor(r.color)}"></span>
+          <b>${esc(r.shortName)}</b>
+          <span class="va-route-choice-long">${esc(r.longName ?? "")}</span>
+        </button>`,
+    )
+    .join("");
+  return `
+    <div class="va-popup">
+      <div class="va-popup-sub va-route-choices-title">${routes.length} routes here — pick one</div>
+      <div class="va-route-choices">${buttons}</div>
+    </div>`;
 }
 
 function popupHTML(p: Record<string, unknown>): string {
@@ -136,8 +177,20 @@ export default function MapView({ snapshot }: { snapshot: VehicleSnapshot | null
   const selectedRoute = useSelectedRoute((s) => s.selectedRoute);
   const focus = useMapFocus((s) => s.focus);
 
+  // All-routes layer: its geometry (kept for re-install after a style swap)
+  // and its current visibility / filter / dimming / hover state.
+  const shapes = useRouteShapes((s) => s.shapes);
+  const shapesRef = useRef<GeoJSON.FeatureCollection>(EMPTY_FC);
+  const allRoutesRef = useRef<AllRoutesState>({
+    visible: false,
+    typeVisible: { bus: true, train: true, ferry: true },
+    agencyVisible: {},
+    selectedKey: null,
+    hoverKey: null,
+  });
+
   // Filters mirrored into a ref for the render loop; kept in sync via effect.
-  const { typeVisible, agencyVisible } = useFilters();
+  const { typeVisible, agencyVisible, routesVisible } = useFilters();
   const filtersRef = useRef({ typeVisible, agencyVisible });
   useEffect(() => {
     filtersRef.current = { typeVisible, agencyVisible };
@@ -426,6 +479,14 @@ export default function MapView({ snapshot }: { snapshot: VehicleSnapshot | null
         );
       }
 
+      // All routes, below the route overlay so a selected route draws on top.
+      installAllRoutes(
+        map,
+        shapesRef.current,
+        map.getLayer(ROUTE_CASING_LAYER) ? ROUTE_CASING_LAYER : beforeStops,
+      );
+      applyAllRoutes(map, allRoutesRef.current);
+
       // Re-apply the active route overlay after a style swap wiped the sources.
       if (routeShapeRef.current) {
         (map.getSource(ROUTE_SOURCE) as maplibregl.GeoJSONSource | undefined)?.setData({
@@ -474,6 +535,74 @@ export default function MapView({ snapshot }: { snapshot: VehicleSnapshot | null
       map.on("moveend", () => {
         clearTimeout(stopsTimer);
         stopsTimer = setTimeout(loadStops, 350);
+      });
+
+      // All-routes layer. Vehicles and stops sit on top and win the pointer, so
+      // route hover and clicks only count where neither is under it.
+      const overVehicleOrStop = (point: maplibregl.Point) =>
+        map.queryRenderedFeatures(point, {
+          layers: [LAYER_ID, STOP_LAYER, ROUTE_STOP_LAYER].filter((id) => map.getLayer(id)),
+        }).length > 0;
+      const setHover = (key: string | null) => {
+        if (allRoutesRef.current.hoverKey === key) return;
+        allRoutesRef.current = { ...allRoutesRef.current, hoverKey: key };
+        applyAllRoutes(map, allRoutesRef.current);
+      };
+      const selectRoute = (r: RouteSummary) => {
+        trackRouteOpen({ agency: r.agency, routeId: r.routeId, routeShortName: r.shortName });
+        useSelectedRoute.getState().setSelectedRoute({
+          agency: r.agency,
+          routeId: r.routeId,
+          shortName: r.shortName,
+          color: r.color,
+        });
+      };
+      const routeTip = new maplibregl.Popup({
+        closeButton: false,
+        closeOnClick: false,
+        offset: 12,
+        className: "va-route-tip",
+      });
+
+      map.on("mousemove", ALL_ROUTES_HIT_LAYER, (e: maplibregl.MapLayerMouseEvent) => {
+        const routes = overVehicleOrStop(e.point) ? [] : routesAt(map, e.point);
+        if (routes.length === 0) {
+          setHover(null);
+          routeTip.remove();
+          return;
+        }
+        setHover(routeShapeKey(routes[0]));
+        map.getCanvas().style.cursor = "pointer";
+        routeTip.setLngLat(e.lngLat).setHTML(routeTipHTML(routes)).addTo(map);
+      });
+      map.on("mouseleave", ALL_ROUTES_HIT_LAYER, () => {
+        setHover(null);
+        routeTip.remove();
+        map.getCanvas().style.cursor = "";
+      });
+
+      // One route under the click selects it; several open a chooser.
+      map.on("click", (e: maplibregl.MapMouseEvent) => {
+        if (!allRoutesRef.current.visible || !map.getLayer(ALL_ROUTES_HIT_LAYER)) return;
+        if (overVehicleOrStop(e.point)) return;
+        const routes = routesAt(map, e.point);
+        if (routes.length === 0) return;
+        routeTip.remove();
+        if (routes.length === 1) return selectRoute(routes[0]);
+        const chooser = new maplibregl.Popup({ closeButton: true, offset: 8 })
+          .setLngLat(e.lngLat)
+          .setHTML(routeChooserHTML(routes))
+          .addTo(map);
+        chooser
+          .getElement()
+          ?.querySelectorAll<HTMLButtonElement>("[data-route]")
+          .forEach((btn) =>
+            btn.addEventListener("click", () => {
+              const r = routes[Number(btn.dataset.route)];
+              if (r) selectRoute(r);
+              chooser.remove();
+            }),
+          );
       });
 
       map.on("click", LAYER_ID, (e: maplibregl.MapLayerMouseEvent) => {
@@ -655,6 +784,28 @@ export default function MapView({ snapshot }: { snapshot: VehicleSnapshot | null
       cancelled = true;
     };
   }, [selectedRoute]);
+
+  // Show/hide the all-routes layer (downloading it the first time), apply the
+  // type/agency filters, and dim it behind the selected route's overlay.
+  useEffect(() => {
+    if (routesVisible) useRouteShapes.getState().load();
+    allRoutesRef.current = {
+      ...allRoutesRef.current,
+      visible: routesVisible,
+      typeVisible,
+      agencyVisible,
+      selectedKey: selectedRoute ? routeShapeKey(selectedRoute) : null,
+    };
+    const map = mapRef.current;
+    if (map) applyAllRoutes(map, allRoutesRef.current);
+  }, [routesVisible, typeVisible, agencyVisible, selectedRoute]);
+
+  useEffect(() => {
+    if (!shapes) return;
+    shapesRef.current = shapes;
+    const map = mapRef.current;
+    if (map) setAllRoutesData(map, shapes);
+  }, [shapes]);
 
   // Fly to a place asked for from outside the map (e.g. a saved stop).
   useEffect(() => {
