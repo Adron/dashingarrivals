@@ -107,7 +107,7 @@ async function fetchPolylines(obaRouteId) {
   const url =
     `${BASE}/api/where/stops-for-route/${encodeURIComponent(obaRouteId)}.json` +
     `?key=${KEY}&includePolylines=true`;
-  for (let attempt = 0; attempt < 5; attempt++) {
+  for (let attempt = 0; attempt < 8; attempt++) {
     const res = await fetch(url);
     if (res.status === 429) {
       await new Promise((r) => setTimeout(r, 2000 * (attempt + 1)));
